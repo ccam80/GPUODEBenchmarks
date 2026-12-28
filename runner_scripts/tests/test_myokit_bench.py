@@ -137,6 +137,11 @@ class FakeModel:
             samples[:, sample, :] = self._integrate(dt, steps_per_sample * (sample + 1), initial_states, diffusion_values).T
         return samples
 
+    def sample_on_device(self, dt, steps_per_sample, sample_count, device_states, device_diffusion, sampled_state):
+        self.launches.append(("sample", int(device_states.shape[1]), dt, steps_per_sample, sample_count, sampled_state))
+        times = np.arange(1, sample_count + 1, dtype=np.float32) / sample_count
+        return DeviceArray(np.sin(4.0 * np.pi * times)[:, None] * np.ones(device_states.shape[1], np.float32))
+
     def solve_on_device(self, dt, step_count, device_states, device_diffusion):
         self.launches.append(("device", int(device_states.shape[1]), dt, step_count))
         device_states.host[...] = self._integrate(dt, step_count, device_states.host, device_diffusion.host)
@@ -370,6 +375,23 @@ class BuildTests(unittest.TestCase):
         device = self.adapter.solve(leg, record, values, "none")
         self.assertEqual(leg.model.launches[-2][0], "upload")
         self.assertEqual(self.adapter.finals(leg, device)[0].shape, (4, 35))
+        leg.close()
+
+    def test_a_peaks_build_starts_from_the_settled_beat_and_returns_peak_times(self):
+        import fabbri
+        record = fabbri_trial(n=4, problem="fabbri_step", duration=1.0, dt=5e-6)
+        leg = self.adapter.build(record)
+        values = self.values(record)
+        initial, _ = leg.inputs(values)
+        np.testing.assert_array_equal(initial[:35, 2], fabbri.settled_state().astype(np.float32))
+        np.testing.assert_array_equal(initial[35], fabbri.inputs(values, np.float32)[0])
+        for transfers in ("both", "none"):
+            result = self.adapter.solve(leg, record, values, transfers)
+            self.assertEqual(leg.model.launches[-1], ("sample", 4, 5e-6, 200, 1000, 0))
+            finals, t_final, retcode = self.adapter.finals(leg, result)
+            np.testing.assert_allclose(finals[:, :2], np.tile([0.125, 0.625], (4, 1)), atol=1e-4)
+            self.assertFalse(finals[:, 2:].any())
+            self.assertEqual((list(t_final), retcode), ([1.0] * 4, [""] * 4))
         leg.close()
 
     def test_a_trace_samples_the_model_states_over_the_first_second(self):

@@ -1,4 +1,4 @@
-# Run-time constants from protocol.toml ([repeats], [watchdog], [traces]), as in protocol.py; safe to include more than once.
+# Run-time constants from protocol.toml ([repeats], [watchdog], [traces], [peaks]), as in protocol.py; safe to include more than once.
 
 if !isdefined(@__MODULE__, :PROTOCOL)
     using TOML
@@ -17,4 +17,7 @@ if !isdefined(@__MODULE__, :PROTOCOL)
     const TRACE_EVERY_S = Float64(PROTOCOL["traces"]["every"])
     const TRACE_SPAN_S = Float64(PROTOCOL["traces"]["span"])
     const TRACE_SAMPLES = round(Int, TRACE_SPAN_S / TRACE_EVERY_S)
+
+    const PEAK_SLOTS = Int(PROTOCOL["peaks"]["slots"])
+    const PEAK_THRESHOLD = Float64(PROTOCOL["peaks"]["threshold"])
 end

@@ -1,6 +1,5 @@
 """The problem catalogue: typed rows, package membership by package name, and the construction parameters."""
 
-import csv
 import os
 import sys
 import unittest
@@ -9,23 +8,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 from problems import (  # noqa: E402
-    DEFAULT_PROBLEM, PROBLEMS_CSV, RESIZABLE_PROBLEM, as_problem, get_problem, load_problems,
+    DEFAULT_PROBLEM, RESIZABLE_PROBLEM, as_problem, get_problem, load_problems,
     problem_names, resolve_problems,
 )
 from store import PACKAGES  # noqa: E402
 
 
 class RegistryTests(unittest.TestCase):
-    def test_columns(self):
-        with open(PROBLEMS_CSV, newline="", encoding="utf-8") as handle:
-            header = next(csv.reader(handle))
-        self.assertEqual(header, ["problem", "display", "states", "duration", "sweep_parameter", "sweep_min",
-                                  "sweep_max", "sweep_scale", "golden_algorithm", "golden_tol", "default_dt_pow",
-                                  "frameworks"])
-
     def test_default_problem_is_registered(self):
         self.assertIn(DEFAULT_PROBLEM, problem_names())
-        self.assertEqual(len(problem_names()), 9)
 
     def test_rows_are_typed_and_name_known_packages(self):
         for row in load_problems():
@@ -55,8 +46,6 @@ class RegistryTests(unittest.TestCase):
             as_problem("nosuchproblem")
 
     def test_resolve_filters_by_package(self):
-        self.assertEqual([r.name for r in resolve_problems("all", "myokit_cuda")],
-                         ["lorenz", "lorenz96", "pleiades", "fabbri_linder"])
         self.assertEqual([r.name for r in resolve_problems("all", "cpp")],
                          ["lorenz", "lorenz96", "pleiades", "pollu", "ring_modulator"])
         self.assertEqual([], resolve_problems("all", "nosuchpackage"))

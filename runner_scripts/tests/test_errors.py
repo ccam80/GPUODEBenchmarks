@@ -253,5 +253,44 @@ class GoldenLookupTests(ErrorsCase):
             self.assertIn(row["key"], str(caught.exception))
 
 
+class PeakErrorTests(ErrorsCase):
+    """The peak-time error of a problem whose finals are peak times."""
+
+    def setUp(self):
+        super().setUp()
+        self.fields = dict(problem="fabbri_step", parameter="ach_iso", grid_max=3.0, n=4)
+        self.wanted = np.zeros((4, 8))
+        self.wanted[:, 0], self.wanted[:, 1] = 0.25, 0.75
+        self.wanted[3, 1] = 0.0
+
+    def error_of(self, run, retcode=None):
+        self.record(golden_spec(**self.fields), self.wanted)
+        row = self.record(spec(**self.fields), run, retcode=retcode)
+        errs = errors.Errors(self.store)
+        self.assertTrue(math.isnan(errs.error(row)))
+        return errs.peak_error(row)
+
+    def test_the_differences_average_over_the_golden_peaks(self):
+        run = self.wanted.copy()
+        run[0, 0] += 0.0625
+        run[1, 1] -= 0.03125
+        self.assertAlmostEqual(self.error_of(run), 1000.0 * 0.09375 / 7, places=9)
+
+    def test_a_missing_or_extra_peak_counts_the_time_left(self):
+        run = self.wanted.copy()
+        run[0, 1] = 0.0
+        run[3, 1] = 0.875
+        self.assertAlmostEqual(self.error_of(run), 1000.0 * (0.25 + 0.125) / 7, places=9)
+
+    def test_a_flagged_trajectory_is_left_out(self):
+        run = self.wanted.copy()
+        run[0, 0], run[1, 0] = np.nan, 0.5
+        self.assertAlmostEqual(self.error_of(run, ["", "Unstable", "", ""]), 0.0, places=9)
+
+    def test_another_problem_has_no_peak_error(self):
+        self.golden()
+        self.assertTrue(math.isnan(errors.Errors(self.store).peak_error(self.sweep())))
+
+
 if __name__ == "__main__":
     unittest.main()
