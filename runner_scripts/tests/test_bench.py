@@ -397,7 +397,7 @@ class CompletenessTests(unittest.TestCase):
             for transfers in ("both", "none"):
                 self.record(trial, transfers, min_ms=NAN if trial is perf[1] else 1.0,
                             reason="abandoned: hard-exit at x" if trial is perf[1] else "")
-        # The two lines share a kernel without a record: the timed line runs again, the recorded failure stands.
+        # We record no optimize for the kernel both lines share, so only the timed line has to run again.
         self.assertEqual(list(self.kept(perf, resume=True)), [perf[0]["trial_id"]])
         self.assertEqual(sorted(self.kept(perf, no_overwrite=True)), sorted(t["trial_id"] for t in perf))
 
