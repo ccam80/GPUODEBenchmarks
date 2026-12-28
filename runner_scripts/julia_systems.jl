@@ -6,6 +6,7 @@ using ForwardDiff
 using ModelingToolkit
 using ModelingToolkit: t_nounits as t, D_nounits as D
 using SciMLBase: ODEFunction, ODEProblem
+using TOML
 
 include(joinpath(@__DIR__, "fabbri.jl"))
 include(joinpath(@__DIR__, "generated", "fabbri_linder_rhs.jl"))
@@ -385,15 +386,23 @@ function _fabbri_rhs!(du, u, p, t)
     return nothing
 end
 
-function _fabbri_linder_entry(::Type{T}) where {T}
-    n = length(FABBRI_LINDER_Y0)
-    u0 = SVector{n, T}(T.(FABBRI_LINDER_Y0))
+function _fabbri_linder_entry(::Type{T}, start = FABBRI_LINDER_Y0) where {T}
+    n = length(start)
+    u0 = SVector{n, T}(T.(start))
     rhs(u, p, t) = (du = MVector{n, eltype(u)}(undef); _fabbri_rhs!(du, u, p, t); SVector(du))
     jac(u, p, t) = ForwardDiff.jacobian(v -> rhs(v, p, t), u)
     jac!(J, u, p, t) = (ForwardDiff.jacobian!(J, (dv, v) -> _fabbri_rhs!(dv, v, p, t), similar(u), u); nothing)
     return (sys = nothing, names = copy(FABBRI_LINDER_STATES), n = n, rhs = rhs, rhs! = _fabbri_rhs!,
         jac = jac, jac! = jac!, tgrad = nothing, mass_matrix = nothing, u0 = u0, u0_for = (p -> u0),
         golden_index = SVector{n, Int}(1:n))
+end
+
+"Return the Float64 state fabbri_step starts from, as fabbri_settle.jl wrote it."
+function fabbri_settled_state()
+    settled = TOML.parsefile(joinpath(@__DIR__, "generated", "fabbri_settled.toml"))
+    String.(settled["states"]) == FABBRI_LINDER_STATES ||
+        error("fabbri_settled.toml does not list its states in the order of fabbri_linder_rhs!")
+    return Float64.(settled["settled"])
 end
 
 # Builders by problem name, each taking the element type.
@@ -407,6 +416,7 @@ const _ENTRY_BUILDERS = Dict{String, Function}(
     "ring_modulator_index2" => _ring_modulator_index2_entry,
     "nand_gate" => _nand_gate_entry,
     "fabbri_linder" => _fabbri_linder_entry,
+    "fabbri_step" => T -> _fabbri_linder_entry(T, fabbri_settled_state()),
 )
 
 const _ENTRIES = Dict{Tuple{String, DataType}, Any}()

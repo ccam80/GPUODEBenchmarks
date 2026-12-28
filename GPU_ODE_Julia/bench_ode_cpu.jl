@@ -22,6 +22,7 @@ include(joinpath(SCRIPTS, "julia_tableaus.jl"))
 include(joinpath(SCRIPTS, "grid.jl"))
 include(joinpath(SCRIPTS, "julia_systems.jl"))
 include(joinpath(SCRIPTS, "protocol.jl"))
+include(joinpath(SCRIPTS, "peaks.jl"))
 include(joinpath(SCRIPTS, "watchdog.jl"))
 include(joinpath(SCRIPTS, "errored.jl"))
 include(joinpath(SCRIPTS, "results.jl"))
@@ -225,6 +226,24 @@ function ensemble_solve(system, prob, alg, points, kwargs)
     return finals, t_final, retcode
 end
 
+"Return what ensemble_solve does with each trajectory's peak times in place of its final state; the solver saves the first state at every trace sample."
+function peak_solve(prob, alg, points, kwargs)
+    T = eltype(prob.u0)
+    samples = round(Int, prob.tspan[2] / TRACE_EVERY_S)
+    eprob = EnsembleProblem(prob;
+        prob_func = (pr, ctx) -> remake(pr, p = T[points[ctx.sim_id]]),
+        output_func = (sol, ctx) -> ((length(sol.u) == samples ? peak_times(sol.u) : fill(NaN, PEAK_SLOTS),
+                                      isempty(sol.t) ? NaN : Float64(sol.t[end]), sol.retcode), false),
+        safetycopy = false)
+    sim = solve(eprob, alg, EnsembleThreads(); trajectories = length(points), kwargs...,
+        saveat = T.(TRACE_EVERY_S .* (1:samples)), save_idxs = 1)
+    finals = Matrix{T}(undef, length(points), PEAK_SLOTS)
+    for i in eachindex(points)
+        finals[i, :] .= sim.u[i][1]
+    end
+    return finals, [u[2] for u in sim.u], [u[3] == ReturnCode.Success ? "" : string(u[3]) for u in sim.u]
+end
+
 "(states, retcode) of `points`: every protocol sample time as (state, sample, trajectory) in T, a trajectory that ends early holding NaN past its last sample, and each trajectory's retcode text, empty on Success."
 function trace_solve(system, prob, alg, points, kwargs)
     T = eltype(prob.u0)
@@ -355,6 +374,9 @@ function run_build(ctx, lines, failures)
     end
     built === nothing && return
     system, alg, prob = built
+    run_points = get_problem(lead["problem"])["output"] == "peaks" ?
+        (points, kwargs) -> peak_solve(prob, alg, points, kwargs) :
+        (points, kwargs) -> ensemble_solve(system, prob, alg, points, kwargs)
     lead["cold"] == true && (build_s = elapsed)
     println(@sprintf("  built%s: %.2f s", lead["cold"] == true ? " cold" : "", elapsed))
     states = length(system.golden_index)
@@ -382,7 +404,7 @@ function run_build(ctx, lines, failures)
                 continue
             end
             ms, samples, result, outcome, why, started, ended = time_trial(
-                () -> ensemble_solve(system, prob, alg, points, kwargs), "$(label) $(transfers)",
+                () -> run_points(points, kwargs), "$(label) $(transfers)",
                 trial["watchdog_s"], get(trial, "timed", true))
             pct = NaN
             if result !== nothing

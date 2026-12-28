@@ -27,8 +27,6 @@ KEY = "windows_RTX-4070-SUPER"
 DATA = os.path.join(ROOT, "data")
 NAN = float("nan")
 OPTIMIZE_N = 262144
-FABBRI_N = 131072
-FABBRI_GOLDEN_N = 1024
 PERF_N = [8, 32, 128, 512, 2048, 8192, 32768, 131072, 524288, 2097152, 8388608, 16777216]
 TOLS = [1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7, 1e-8]
 
@@ -265,23 +263,13 @@ class ShippedSetTests(unittest.TestCase):
         built = self.trials["golden"]
         self.assertEqual(line_counts(built, "julia_cpu"), (8, 0, 0, 8))
 
-    def test_the_fabbri_golden_is_the_traced_1024_point_head_of_the_grid(self):
-        specs = self.expanded["fabbri_golden"]
-        self.assertEqual(len(specs), 1)
-        golden = specs[0]
-        self.assertEqual((golden["package"], golden["problem"], golden["precision"]),
-                         ("julia_cpu", "fabbri_linder", "float64"))
-        self.assertEqual((golden["algorithm"], golden["atol"], golden["rtol"], golden["n"]),
-                         ("VCABM", 1e-12, 1e-12, FABBRI_GOLDEN_N))
-        self.assertEqual((golden["finals"], golden["timed"], golden["watchdog_s"]), (True, False, 86400.0))
-        full = [s for s in self.expanded["fabbri_linder"] if s["package"] == "cubie"][0]
-        self.assertEqual((full["n"], full["grid_min"], full["grid_max"]), (FABBRI_N, 0.0, 131071.0))
-        np.testing.assert_array_equal(grid.grid(golden), grid.grid(full)[:FABBRI_GOLDEN_N])
-        self.assertEqual(golden["grid_max"], grid.grid_point("linear", 0.0, 131071.0, FABBRI_N, FABBRI_GOLDEN_N - 1))
-        # The traced rows of every run are exactly the golden's points.
-        self.assertEqual(FABBRI_GOLDEN_N, protocol.TRACE_ROWS)
-        self.assertTrue(golden["traces"] and full["traces"])
-        self.assertFalse(full["finals"])
+    def test_the_fabbri_golden_solves_every_point_of_the_fabbri_runs(self):
+        golden, = self.expanded["fabbri_golden"]
+        for spec in self.expanded["fabbri_linder"] + self.expanded["fabbri_euler"]:
+            for field in ("problem", "system_params", "duration"):
+                self.assertEqual(spec[field], golden[field])
+            np.testing.assert_array_equal(grid.grid(spec), grid.grid(golden))
+            self.assertTrue(spec["finals"] and golden["finals"])
 
     def test_julia_cpu_golden_grid_is_the_1024_prefix_of_the_131072_grid(self):
         julia = [s for s in self.expanded["golden_grid"] if s["package"] == "julia_cpu"]
@@ -294,7 +282,7 @@ class ShippedSetTests(unittest.TestCase):
             return all(a[f] == b[f] or (a[f] != a[f] and b[f] != b[f]) for f in stepping)
 
         for problem in PROBLEMS.values():
-            if problem.name == "fabbri_linder":
+            if problem.name in ("fabbri_linder", "fabbri_step"):
                 continue
             short = [s for s in julia if s["problem"] == problem.name][0]
             full = [s for s in others if s["problem"] == problem.name and same(s, short)][0]

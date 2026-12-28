@@ -1,4 +1,4 @@
-"""Run-time constants from protocol.toml ([repeats], [watchdog], [traces]); `python protocol.py get <table.key>` prints one value, `--cxx-header <path>` writes the C++ header."""
+"""Run-time constants from protocol.toml ([repeats], [watchdog], [traces], [peaks]); `python protocol.py get <table.key>` prints one value, `--cxx-header <path>` writes the C++ header."""
 
 import os
 import sys
@@ -10,11 +10,12 @@ PROTOCOL_TOML = os.path.join(os.path.dirname(os.path.abspath(__file__)),
 with open(PROTOCOL_TOML, "rb") as _handle:
     PROTOCOL = tomllib.load(_handle)
 
-TABLES = ("repeats", "watchdog", "traces")
+TABLES = ("repeats", "watchdog", "traces", "peaks")
 
 _repeats = PROTOCOL["repeats"]
 _watchdog = PROTOCOL["watchdog"]
 _traces = PROTOCOL["traces"]
+_peaks = PROTOCOL["peaks"]
 
 REPEAT_CAP = int(_repeats["cap"])
 REPEAT_SCHEDULE = tuple((float(limit), int(floor), int(ceiling))
@@ -29,6 +30,9 @@ TRACE_ROWS = int(_traces["rows"])
 TRACE_EVERY_S = float(_traces["every"])
 TRACE_SPAN_S = float(_traces["span"])
 TRACE_SAMPLES = int(round(TRACE_SPAN_S / TRACE_EVERY_S))
+
+PEAK_SLOTS = int(_peaks["slots"])
+PEAK_THRESHOLD = float(_peaks["threshold"])
 
 
 def get(path):

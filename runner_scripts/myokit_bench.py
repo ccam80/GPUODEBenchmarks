@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import fabbri  # noqa: E402
 import runner  # noqa: E402
+from peaks import peak_table, sample_count  # noqa: E402
 from problems import as_problem  # noqa: E402
 from protocol import TRACE_EVERY_S, TRACE_SAMPLES  # noqa: E402
 
@@ -44,6 +45,7 @@ MODELS = {
     "pleiades": ("pleiades", tuple("pleiades.{0}{1}".format(prefix, i)
                                    for prefix in ("x", "y", "u", "v") for i in range(1, 8))),
     fabbri.PROBLEM: (None, FABBRI_QNAMES),
+    fabbri.STEP_PROBLEM: (None, FABBRI_QNAMES),
 }
 RESIZABLE = "lorenz96"
 
@@ -91,7 +93,7 @@ def state_names(problem, states):
     component, names = MODELS[problem]
     if problem == RESIZABLE:
         return tuple("{0}.x{1}".format(component, i) for i in range(1, states + 1))
-    if problem == fabbri.PROBLEM:
+    if problem in fabbri.PROBLEMS:
         return names + FABBRI_INPUT_QNAMES
     return names
 
@@ -100,7 +102,7 @@ def model_path(problem, states, models_dir=MODELS_DIR):
     """The CellML file of a problem: the shipped model, a generated cyclic lorenz96 of another size, or the Fabbri-Linder file the packages share."""
     if problem not in MODELS:
         raise ValueError("no Myokit CellML model for problem '{0}'".format(problem))
-    if problem == fabbri.PROBLEM:
+    if problem in fabbri.PROBLEMS:
         return fabbri.MODEL_PATH
     shipped = os.path.join(models_dir, problem + ".cellml")
     if problem == RESIZABLE and states != len(MODELS[problem][1]):
@@ -110,7 +112,7 @@ def model_path(problem, states, models_dir=MODELS_DIR):
 
 def diffusion_variable(problem, parameter):
     """The qualified name of the swept parameter, bound to the exporter's diffusion_current; None for the Fabbri-Linder model, whose inputs travel as states."""
-    if problem == fabbri.PROBLEM:
+    if problem in fabbri.PROBLEMS:
         return None
     return "{0}.{1}".format(MODELS[problem][0], parameter)
 
@@ -126,7 +128,7 @@ def prepare_fabbri(model):
 
 def prepare_model(problem):
     """The model-preparation hook of a problem, or None."""
-    return prepare_fabbri if problem == fabbri.PROBLEM else None
+    return prepare_fabbri if problem in fabbri.PROBLEMS else None
 
 
 def lorenz96_cellml(n, outdir):
@@ -241,7 +243,7 @@ class Build:
                     self.problem, self.model.state_names))
             # The rows of the promoted inputs, and the columns of the problem's own states in reference order.
             self.input_rows = tuple(expected.index(q) for q in FABBRI_INPUT_QNAMES) \
-                if self.problem == fabbri.PROBLEM else ()
+                if self.problem in fabbri.PROBLEMS else ()
             self.columns = None if len(expected) == self.states \
                 else [expected.index(q) for q in MODELS[self.problem][1]]
         except BaseException:
@@ -258,6 +260,8 @@ class Build:
                 ach, iso = fabbri.inputs(values, np.float32)
                 self.initial[self.input_rows[0]] = ach
                 self.initial[self.input_rows[1]] = iso
+            if self.problem == fabbri.STEP_PROBLEM:
+                self.initial[self.columns] = fabbri.settled_state().astype(np.float32)[:, np.newaxis]
             self.initial_n = n
             self.initial_grid = values
         diffusion = np.zeros(n, dtype=np.float32) if self.input_rows else values
@@ -266,6 +270,8 @@ class Build:
     def host_solve(self, trial, values):
         """One solve through host arrays: the uploads, the kernel and the copy back."""
         initial, diffusion = self.inputs(values)
+        if self.row.outputs_peaks:
+            return self.sampled(trial, *self.model.to_device(initial, diffusion)).get()
         return self.model.solve(dt=float(trial["dt"]), step_count=step_count(self.duration, trial["dt"]),
                                 initial_states=initial, diffusion_values=diffusion)
 
@@ -280,8 +286,16 @@ class Build:
             self.resident_initial = self.resident[0].copy()
             self.resident_n = n
             self.resident_grid = values
+        if self.row.outputs_peaks:
+            return self.sampled(trial, *self.resident)
         return self.model.solve_on_device(float(trial["dt"]), step_count(self.duration, trial["dt"]),
                                           *self.resident)
+
+    def sampled(self, trial, states, diffusion):
+        """Return the problem's first state at every trace sample as a (samples, cells) device array."""
+        first = 0 if self.columns is None else self.columns[0]
+        return self.model.sample_on_device(float(trial["dt"]), steps_per_sample(trial["dt"]),
+                                           sample_count(self.duration), states, diffusion, first)
 
     def trace(self, trial, values):
         """(states, retcode) of the given grid points: every sample time as (cells, samples, states) in reference order, and an empty code per cell since the kernel reports no failure code."""
@@ -297,7 +311,10 @@ class Build:
             self.resident[0][...] = self.resident_initial
 
     def finals(self, result):
-        """(finals, t_final, retcode) of a host or device result: the problem's own states in reference order."""
+        """(finals, t_final, retcode) of a host or device result: the problem's own states in reference order, or for a peaks problem its peak times."""
+        if self.row.outputs_peaks:
+            samples = result if isinstance(result, np.ndarray) else result.get()
+            return finals_of(peak_table(samples), self.duration)
         if not isinstance(result, np.ndarray):
             result = result.get().T
         finals, t_final, retcode = finals_of(result, self.duration)
