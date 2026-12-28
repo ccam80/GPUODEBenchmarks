@@ -19,12 +19,9 @@ specs as one JSONL trial file per package and hands each file to that
 package's runner, which keeps one build while consecutive lines share a
 system, algorithm and controller, times every trial after one untimed
 warm-up, and records one row per (spec, transfers) in the parquet
-store under `data/`. cubie's default adaptive controller is
-Julia's for the algorithm (`runner_scripts/julia_controllers.csv`, written
-by `julia_controllers.jl` from OrdinaryDiffEq's defaults and mapped to
-cubie's gains by `cubie_adapter.julia_controller`) and cubie's own where
-Julia has none that maps; the spec carries the resolved controller and
-gains. The analyses compute every error offline from the
+store under `data/`. For an adaptive spec with
+`controller = "default"`, the runner uses the package's own default
+controller. The analyses compute every error offline from the
 finals files. Contracts: `store.py` (spec columns, hashes, schema), `trials.py`, `runner.py`, `sets.py`, `completeness.py` (what a stored trial must carry to be reused).
 
 ## Setup

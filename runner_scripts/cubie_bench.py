@@ -24,7 +24,7 @@ from protocol import TRACE_EVERY_S, TRACE_SPAN_S  # noqa: E402
 from problems import as_problem  # noqa: E402
 
 PRECISIONS = {"float32": np.float32, "float64": np.float64}
-# The controller names a trial may carry: cubie's own step controllers plus the two shared tokens (default is cubie's own controller where Julia has none that maps).
+# We accept cubie's step controllers by name, and default for the controller cubie picks for the algorithm.
 CONTROLLERS = ("fixed", "default", "i", "pi", "pid", "gustafsson")
 # The trial fields that reach the Solver only when finite.
 PINNED = ("dt", "dt_min", "dt_max", "newton_atol", "newton_rtol")

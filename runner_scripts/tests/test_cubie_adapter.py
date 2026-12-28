@@ -1,4 +1,4 @@
-"""Cubie adapter: system naming, controller mappings and the optimize store."""
+"""Cubie adapter: system naming and the optimize store."""
 
 import os
 import shutil
@@ -49,31 +49,6 @@ class SystemNamingTests(unittest.TestCase):
         adapter.build_system("lorenz96")
         adapter.build_system("lorenz96", states=8)
         self.assertEqual(self.built, [(32, ""), (8, "_s8")])
-
-
-class ControllerMappingTests(unittest.TestCase):
-    def test_julia_pi_constants_map_to_cubie_gains(self):
-        # cubie: (I + P) / (2 (order + 1)) on the squared norm = beta1 / 2.
-        constants = {"controller": "PIController", "beta1": 0.28,
-                     "beta2": 0.04, "qmin": 0.2, "qmax": 10.0, "gamma": 0.9}
-        settings = adapter.julia_controller(constants, 4)
-        self.assertEqual(settings["step_controller"], "pi")
-        self.assertAlmostEqual(settings["proportional_gain"], 0.04 * 5)
-        self.assertAlmostEqual(settings["integral_gain"], 0.28 * 5 - 0.04 * 5)
-        self.assertAlmostEqual(settings["safety"], 0.9)
-        self.assertAlmostEqual(settings["min_step_shrink"], 0.2)
-        self.assertAlmostEqual(settings["max_step_growth"], 10.0)
-
-    def test_predictive_controller_maps_to_gustafsson(self):
-        constants = {"controller": "PredictiveController", "beta1": None,
-                     "beta2": None, "qmin": 0.2, "qmax": 8.0, "gamma": 0.9}
-        self.assertEqual(adapter.julia_controller(constants, 5),
-                         {"step_controller": "gustafsson", "safety": 0.9,
-                          "min_step_shrink": 0.2, "max_step_growth": 8.0})
-
-    def test_unmapped_controllers_give_none(self):
-        self.assertIsNone(adapter.julia_controller(None, 3))
-        self.assertIsNone(adapter.julia_controller({"controller": "Other"}, 3))
 
 
 NAN = float("nan")
