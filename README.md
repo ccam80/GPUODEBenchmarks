@@ -107,7 +107,7 @@ states, julia_cpu integrates `runner_scripts/generated/fabbri_linder_rhs.jl`
 unstimulated cell at its maximum diastolic potential
 (`runner_scripts/generated/fabbri_settled.toml`, written by
 `fabbri_settle.jl`), with each trajectory's ACh and Iso applied from t = 0 for
-1 s. Its `output` in `problems.csv` is `peaks`: the timed solve samples the
+2 s. Its `output` in `problems.csv` is `peaks`: the timed solve samples the
 voltage every 1 ms, and its finals file holds the peak times of all n
 trajectories in seconds, eight slots each with zeros after the last peak
 (`runner_scripts/peaks.py`, `peaks.jl`). `errors.peak_error` pairs the peaks

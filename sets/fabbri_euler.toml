@@ -1,4 +1,4 @@
-# The Fabbri-Linder Euler runs: cubie and myokit_cuda over the 131072-point ACh x Iso grid at 100 us, 20 us, 5 us, 1 us and 250 ns, timed on the resident inputs. Each timed solve samples the voltage every 1 ms for 1 s and keeps the peak times of all 131072 trajectories. A first run past 30 s is the timing; a solve past 1800 s is abandoned.
+# The Fabbri-Linder Euler runs: cubie and myokit_cuda over the 131072-point ACh x Iso grid at 100 us, 20 us, 5 us, 1 us and 250 ns, timed on the resident inputs. Each timed solve samples the voltage every 1 ms for 2 s and keeps the peak times of all 131072 trajectories. A first run past 30 s is the timing; a solve past 1800 s is abandoned.
 
 [set]
 packages   = ["cubie", "myokit_cuda"]
