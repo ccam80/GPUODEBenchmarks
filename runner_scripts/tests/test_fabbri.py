@@ -136,8 +136,11 @@ class SettledStateTests(unittest.TestCase):
         self.assertEqual((settled.dtype, settled.shape), (np.float64, (len(fabbri.STATE_ORDER),)))
         self.assertTrue(np.isfinite(settled).all())
         values = np.float32([0.0, 1.0, 131071.0])
-        np.testing.assert_array_equal(cubie_systems.ensemble_parameters(fabbri.STEP_PROBLEM, values),
-                                      cubie_systems.ensemble_parameters(fabbri.PROBLEM, values))
+        for problem in fabbri.SETTLED_PROBLEMS:
+            np.testing.assert_array_equal(cubie_systems.ensemble_parameters(problem, values),
+                                          cubie_systems.ensemble_parameters(fabbri.PROBLEM, values))
+        step, final = (get_problem(name) for name in fabbri.SETTLED_PROBLEMS)
+        self.assertEqual({k for k in step if step[k] != final[k]}, {"problem", "display", "output"})
 
 
 class JuliaTwinTests(unittest.TestCase):

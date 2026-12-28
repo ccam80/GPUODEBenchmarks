@@ -1,4 +1,4 @@
-# Write generated/fabbri_settled.toml, the state the fabbri_step problem starts from: the Fabbri-Linder model beating without ACh or Iso for SETTLE_S seconds, taken at its last maximum diastolic potential.
+# Write generated/fabbri_settled.toml, the state the fabbri_step and fabbri_step_final problems start from: the Fabbri-Linder model beating without ACh or Iso for SETTLE_S seconds, taken at its last maximum diastolic potential.
 #   julia --project=. runner_scripts/fabbri_settle.jl
 
 using OrdinaryDiffEqAdamsBashforthMoulton

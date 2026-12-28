@@ -9,3 +9,4 @@ ring_modulator_index2,Ring modulator (index 2),15,1.0e-3,Uin1_amplitude,0.0,0.5,
 nand_gate,NAND gate,14,80.0,c9,2.5e-5,1.0e-4,linear,RadauIIA5,1.0e-10,-10,states,cubie|julia_gpu|julia_cpu
 fabbri_linder,Fabbri-Linder SAN,35,2.0,ach_iso,0.0,131071.0,linear,VCABM,1.0e-12,-10,states,cubie|julia_cpu|myokit_cuda
 fabbri_step,Fabbri-Linder ACh/Iso step,35,2.0,ach_iso,0.0,131071.0,linear,VCABM,1.0e-12,-10,peaks,cubie|julia_cpu|myokit_cuda
+fabbri_step_final,Fabbri-Linder ACh/Iso step final state,35,2.0,ach_iso,0.0,131071.0,linear,VCABM,1.0e-12,-10,states,cubie|julia_cpu|myokit_cuda

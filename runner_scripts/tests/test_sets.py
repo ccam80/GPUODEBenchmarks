@@ -265,11 +265,20 @@ class ShippedSetTests(unittest.TestCase):
 
     def test_the_fabbri_golden_solves_every_point_of_the_fabbri_runs(self):
         golden, = self.expanded["fabbri_golden"]
-        for spec in self.expanded["fabbri_linder"] + self.expanded["fabbri_euler"]:
+        runs = self.expanded["fabbri_linder"] + self.expanded["fabbri_euler"]
+        for spec in [s for s in runs if s["problem"] == golden["problem"]]:
             for field in ("problem", "system_params", "duration"):
                 self.assertEqual(spec[field], golden[field])
             np.testing.assert_array_equal(grid.grid(spec), grid.grid(golden))
             self.assertTrue(spec["finals"] and golden["finals"])
+
+    def test_every_fabbri_solve_is_timed_with_and_without_the_voltage_samples(self):
+        fields = [f for f in sets.SPEC_KEYS if f != "problem"]
+        for name in ("fabbri_linder", "fabbri_euler"):
+            solves = {problem: sorted(repr([s[f] for f in fields]) for s in self.expanded[name] if s["problem"] == problem)
+                      for problem in ("fabbri_step", "fabbri_step_final")}
+            self.assertTrue(solves["fabbri_step"])
+            self.assertEqual(solves["fabbri_step"], solves["fabbri_step_final"])
 
     def test_julia_cpu_golden_grid_is_the_1024_prefix_of_the_131072_grid(self):
         julia = [s for s in self.expanded["golden_grid"] if s["package"] == "julia_cpu"]
@@ -282,7 +291,7 @@ class ShippedSetTests(unittest.TestCase):
             return all(a[f] == b[f] or (a[f] != a[f] and b[f] != b[f]) for f in stepping)
 
         for problem in PROBLEMS.values():
-            if problem.name in ("fabbri_linder", "fabbri_step"):
+            if problem.name.startswith("fabbri"):
                 continue
             short = [s for s in julia if s["problem"] == problem.name][0]
             full = [s for s in others if s["problem"] == problem.name and same(s, short)][0]

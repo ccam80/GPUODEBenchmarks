@@ -8,7 +8,10 @@ import numpy as np
 PROBLEM = "fabbri_linder"
 # The same model started from its settled beat, with each trajectory's ACh and Iso applied from t = 0.
 STEP_PROBLEM = "fabbri_step"
-PROBLEMS = (PROBLEM, STEP_PROBLEM)
+# The same solve as fabbri_step, saving the final state alone.
+STEP_FINAL_PROBLEM = "fabbri_step_final"
+SETTLED_PROBLEMS = (STEP_PROBLEM, STEP_FINAL_PROBLEM)
+PROBLEMS = (PROBLEM,) + SETTLED_PROBLEMS
 PARAMETER = "ach_iso"
 MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "fabbri_linder.cellml")
 SETTLED_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "generated", "fabbri_settled.toml")
@@ -49,7 +52,7 @@ STATE_ORDER = (
 
 
 def settled_state():
-    """Return the float64 state fabbri_step starts from, in STATE_ORDER, as fabbri_settle.jl wrote it."""
+    """Return the float64 state the SETTLED_PROBLEMS start from, in STATE_ORDER, as fabbri_settle.jl wrote it."""
     with open(SETTLED_PATH, "rb") as handle:
         settled = tomllib.load(handle)
     if tuple(settled["states"]) != STATE_ORDER:

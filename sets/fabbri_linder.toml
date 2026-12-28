@@ -1,8 +1,8 @@
-# The Fabbri-Linder adaptive work-precision dataset: cubie over the 131072-point ACh x Iso grid, timed on the resident inputs, every adaptive algorithm at tolerances 1e-2 to 1e-8. Each timed solve steps ACh and Iso from the settled beat, samples the voltage every 1 ms for 2 s, and keeps the peak times of all 131072 trajectories. The fabbri_golden set runs the golden and the fabbri_euler set the Euler solves. A first run past 30 s is the timing; a solve past 200 s is abandoned.
+# The Fabbri-Linder adaptive work-precision dataset: cubie over the 131072-point ACh x Iso grid, timed on the resident inputs, every adaptive algorithm at tolerances 1e-2 to 1e-8. Each timed solve steps ACh and Iso from the settled beat and runs for 2 s. fabbri_step samples the voltage every 1 ms and keeps the peak times of all 131072 trajectories; fabbri_step_final times the same solve saving the final state alone. The fabbri_golden set runs the golden and the fabbri_euler set the Euler solves. A first run past 30 s is the timing; a solve past 200 s is abandoned.
 
 [set]
 packages   = ["cubie"]
-problems   = ["fabbri_step"]
+problems   = ["fabbri_step", "fabbri_step_final"]
 algorithms = "all"
 precision  = "float32"
 finals     = true

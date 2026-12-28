@@ -89,11 +89,10 @@ the push the box deletes this key's clock logs a day old that no row names
 | `perf` | every GPU package | trajectory sweep, 8 to 2^24, one step and one tolerance per algorithm; cubie and modax also in float64 at Tsit5 and Rodas5P |
 | `states` | every GPU package | lorenz96 at 4 to 128 states, cold builds timed, n = 131072 |
 | `golden_grid` | every package | finals at every step and tolerance on the 131072-point grid, the first 8192 trajectories kept (julia_cpu: the 1024-point prefix); cubie and modax also in float64 at Tsit5 and Rodas5P |
-| `golden` | `julia_cpu` | the float64 reference at each problem's golden algorithm and tolerance, fabbri_linder and fabbri_step excepted |
-| `fabbri_linder` | `cubie` | every adaptive cubie algorithm at 1e-2 to 1e-8 on the 131072-point fabbri_step grid, peak times kept, single run past 30 s, 200 s watchdog |
-| `fabbri_euler` | `cubie`, `myokit_cuda` | Euler at 100 us to 250 ns on the same grid, peak times kept, single run past 30 s |
+| `golden` | `julia_cpu` | the float64 reference at each problem's golden algorithm and tolerance, the Fabbri-Linder problems excepted |
+| `fabbri_linder` | `cubie` | every adaptive cubie algorithm at 1e-2 to 1e-8 on the 131072-point grid of fabbri_step and fabbri_step_final, single run past 30 s, 200 s watchdog |
+| `fabbri_euler` | `cubie`, `myokit_cuda` | Euler at 100 us to 250 ns on the same problems and grid, single run past 30 s |
 | `fabbri_golden` | `julia_cpu` | the fabbri_step float64 reference: the peak times of the 131072-point grid |
-| `fabbri_perf` | `cubie`, `myokit_cuda` | fabbri_linder trajectory sweep, 8 to 2^20: Kvaerno3, Rosenbrock23 and Tsit5 at 1e-5, Euler at 5 us |
 
 `fabbri_linder` (35 states, `runner_scripts/models/fabbri_linder.cellml`,
 cAMP cascade on) sweeps an index: the first 1024 form a 32 x 32
@@ -112,7 +111,9 @@ voltage every 1 ms, and its finals file holds the peak times of all n
 trajectories in seconds, eight slots each with zeros after the last peak
 (`runner_scripts/peaks.py`, `peaks.jl`). `errors.peak_error` pairs the peaks
 in order with the golden's and returns the mean time error in ms; a peak
-without a partner counts the time left to the end of the solve.
+without a partner counts the time left to the end of the solve. `fabbri_step_final` is the
+same solve saving the final state alone, for its time without the voltage
+samples.
 
 A set with
 `traces = true` also solves the first 1024 points of every run untimed and

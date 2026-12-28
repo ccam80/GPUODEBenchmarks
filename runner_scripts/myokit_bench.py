@@ -46,6 +46,7 @@ MODELS = {
                                    for prefix in ("x", "y", "u", "v") for i in range(1, 8))),
     fabbri.PROBLEM: (None, FABBRI_QNAMES),
     fabbri.STEP_PROBLEM: (None, FABBRI_QNAMES),
+    fabbri.STEP_FINAL_PROBLEM: (None, FABBRI_QNAMES),
 }
 RESIZABLE = "lorenz96"
 
@@ -260,7 +261,7 @@ class Build:
                 ach, iso = fabbri.inputs(values, np.float32)
                 self.initial[self.input_rows[0]] = ach
                 self.initial[self.input_rows[1]] = iso
-            if self.problem == fabbri.STEP_PROBLEM:
+            if self.problem in fabbri.SETTLED_PROBLEMS:
                 self.initial[self.columns] = fabbri.settled_state().astype(np.float32)[:, np.newaxis]
             self.initial_n = n
             self.initial_grid = values

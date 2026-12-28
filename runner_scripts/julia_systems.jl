@@ -397,7 +397,7 @@ function _fabbri_linder_entry(::Type{T}, start = FABBRI_LINDER_Y0) where {T}
         golden_index = SVector{n, Int}(1:n))
 end
 
-"Return the Float64 state fabbri_step starts from, as fabbri_settle.jl wrote it."
+"Return the Float64 state fabbri_step and fabbri_step_final start from, as fabbri_settle.jl wrote it."
 function fabbri_settled_state()
     settled = TOML.parsefile(joinpath(@__DIR__, "generated", "fabbri_settled.toml"))
     String.(settled["states"]) == FABBRI_LINDER_STATES ||
@@ -417,6 +417,7 @@ const _ENTRY_BUILDERS = Dict{String, Function}(
     "nand_gate" => _nand_gate_entry,
     "fabbri_linder" => _fabbri_linder_entry,
     "fabbri_step" => T -> _fabbri_linder_entry(T, fabbri_settled_state()),
+    "fabbri_step_final" => T -> _fabbri_linder_entry(T, fabbri_settled_state()),
 )
 
 const _ENTRIES = Dict{Tuple{String, DataType}, Any}()

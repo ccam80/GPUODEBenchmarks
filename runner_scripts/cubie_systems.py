@@ -347,12 +347,12 @@ def _nand_gate(problem, precision, name):
 
 
 def _fabbri_linder(problem, precision, name):
-    """The Fabbri-Linder human SAN model from its CellML file (cubie's loader, the GHK singularity rewritten at the membrane voltage) with the cAMP cascade switched on; the grid maps onto the two analogue inputs through fabbri.parameters. fabbri_step starts from the settled beat."""
+    """The Fabbri-Linder human SAN model from its CellML file (cubie's loader, the GHK singularity rewritten at the membrane voltage) with the cAMP cascade switched on; the grid maps onto the two analogue inputs through fabbri.parameters. The SETTLED_PROBLEMS start from the settled beat."""
     from cubie import load_cellml_model
     system = load_cellml_model(fabbri.MODEL_PATH, precision=precision, name=name,
                                voltage_variable=fabbri.VOLTAGE_RAW)
     system.set_default_parameters({fabbri.ANS_CONSTANT: 1.0})
-    if problem["problem"] == fabbri.STEP_PROBLEM:
+    if problem["problem"] in fabbri.SETTLED_PROBLEMS:
         system.set_initial_values(dict(zip(fabbri.STATE_ORDER, fabbri.settled_state().tolist())))
     initial = {name: float(value) for name, value in system.initial_values.defaults.items()}
     if sorted(initial) != sorted(fabbri.STATE_ORDER):
@@ -375,6 +375,7 @@ _ORDER = {
     "nand_gate": tuple("y{0}".format(i) for i in range(1, 15)),
     "fabbri_linder": fabbri.STATE_ORDER,
     "fabbri_step": fabbri.STATE_ORDER,
+    "fabbri_step_final": fabbri.STATE_ORDER,
 }
 
 _BUILDERS = {
@@ -388,6 +389,7 @@ _BUILDERS = {
     "nand_gate": _nand_gate,
     "fabbri_linder": _fabbri_linder,
     "fabbri_step": _fabbri_linder,
+    "fabbri_step_final": _fabbri_linder,
 }
 
 
