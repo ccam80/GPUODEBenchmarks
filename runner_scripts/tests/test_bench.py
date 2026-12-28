@@ -389,6 +389,18 @@ class CompletenessTests(unittest.TestCase):
         self.assertNotIn("sources", inspect.signature(completeness.audit).parameters)
         self.assertNotIn("sources", inspect.signature(bench.continue_filter).parameters)
 
+    def test_a_trial_recorded_without_a_time_needs_no_optimize_record_under_resume(self):
+        perf = self.plan("--set", "perf", "-p", "cubie", "-s", "lorenz", "-g", "tsit5", "--mode", "fixed",
+                         "-n", "8,32")["cubie"]
+        for trial in perf:
+            self.assertTrue(trial["optimize"])
+            for transfers in ("both", "none"):
+                self.record(trial, transfers, min_ms=NAN if trial is perf[1] else 1.0,
+                            reason="abandoned: hard-exit at x" if trial is perf[1] else "")
+        # The two lines share a kernel without a record: the timed line runs again, the recorded failure stands.
+        self.assertEqual(list(self.kept(perf, resume=True)), [perf[0]["trial_id"]])
+        self.assertEqual(sorted(self.kept(perf, no_overwrite=True)), sorted(t["trial_id"] for t in perf))
+
     def test_a_timed_out_optimize_stands_under_resume_and_reruns_under_no_overwrite(self):
         perf = self.plan("--set", "perf", "-p", "cubie", "-s", "lorenz", "-g", "tsit5", "--mode", "fixed",
                          "-n", "8,32")["cubie"]

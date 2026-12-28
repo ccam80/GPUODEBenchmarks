@@ -64,7 +64,8 @@ rows of, keeping a recorded NaN or error row and a timed-out optimize;
 `--no-overwrite` runs every trial without a finite time. Under either, a
 trial lacking its cold build time, a readable finals file or its kernel's
 optimize record (timed out, under `--no-overwrite`) runs every transfers
-again. The
+again, except that `--resume` skips a trial whose recorded rows all lack a
+time. The
 `run_*.sh` and `.bat` wrappers forward to `bench.py`. Julia runs through
 `julia +1.13`; set `JULIA` to use another launcher.
 
