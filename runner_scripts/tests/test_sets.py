@@ -318,7 +318,7 @@ class ShippedSetTests(unittest.TestCase):
 
 
 class ControllerResolutionTests(unittest.TestCase):
-    """The stepping controllers through cubie_adapter's mapping."""
+    """The controllers and Newton tolerances that a set's steppings declare."""
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="sets_")
@@ -508,15 +508,13 @@ class MergeAndNarrowTests(unittest.TestCase):
         self.assertEqual(len(fixed), 13)
         adaptive = sets.narrow(specs, mode="adaptive")
         self.assertEqual(len(adaptive), 7)
-        self.assertEqual({s["controller"] for s in sets.narrow(specs, controllers=["pi"])}, {"pi"})
         self.assertEqual(len(sets.narrow(specs, controllers=["default", "fixed"])), 20)
         tol = sets.narrow(specs, tols=[1e-5])
-        self.assertEqual([(s["controller"], s["atol"]) for s in tol], [("pi", 1e-5)])
+        self.assertEqual([s["atol"] for s in tol], [1e-5])
         dt = sets.narrow(specs, dts=[2.0 ** -10, 0.5])
         self.assertEqual(sorted(s["dt"] for s in dt), [2.0 ** -10, 0.5])
         both = sets.narrow(specs, tols=[1e-3], dts=[0.25])
-        self.assertEqual(sorted((s["controller"], s["dt"] if s["controller"] == "fixed" else s["atol"])
-                                for s in both), [("fixed", 0.25), ("pi", 1e-3)])
+        self.assertEqual(sorted(s["dt"] if s["controller"] == "fixed" else s["atol"] for s in both), [1e-3, 0.25])
         self.assertEqual(sets.narrow(specs, mode="fixed", tols=[1e-3]), [])
 
 

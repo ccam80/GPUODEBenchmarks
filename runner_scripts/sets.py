@@ -1,6 +1,5 @@
-"""Set expansion: a TOML file under sets/ names packages, problems, algorithms, grids, steppings, the packages that optimize, the untimed packages and the packages it solves through host arrays; a stepping may narrow the problems and set its own precision; expand() turns the named sets into run specs, each with its transfers, finals flag, traces flag, build mode, optimize flag, watchdog budget and single-run threshold; declarations() expands every set file so a point's specs from all of them can merge. cubie's default adaptive controller is Julia's for the algorithm (runner_scripts/julia_controllers.csv, mapped by cubie_adapter.julia_controller) and cubie's own where Julia has none that maps. `python sets.py <name>` prints the spec count per package."""
+"""Set expansion: a TOML file under sets/ names packages, problems, algorithms, grids, steppings, the packages that optimize, the untimed packages and the packages it solves through host arrays; a stepping may narrow the problems and set its own precision; expand() turns the named sets into run specs, each with its transfers, finals flag, traces flag, build mode, optimize flag, watchdog budget and single-run threshold; declarations() expands every set file so a point's specs from all of them can merge. `python sets.py <name>` prints the spec count per package."""
 
-import csv
 import math
 import os
 import sys
@@ -13,7 +12,6 @@ from store import PACKAGES, canonical_json
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SETS_DIR = os.path.join(REPO_ROOT, "sets")
-JULIA_CONTROLLERS_CSV = os.path.join(REPO_ROOT, "runner_scripts", "julia_controllers.csv")
 
 NAN = float("nan")
 GRID_FIELDS = ("parameter", "scale", "min", "max")
@@ -301,39 +299,12 @@ def _algorithms(package, kind, head, stepping, problem, catalogue):
     return rows
 
 
-_JULIA_CONTROLLERS = None
-
-
-def julia_controllers():
-    """Julia's default controller constants keyed by algorithm, from runner_scripts/julia_controllers.csv."""
-    global _JULIA_CONTROLLERS
-    if _JULIA_CONTROLLERS is None:
-        table = {}
-        with open(JULIA_CONTROLLERS_CSV, newline="", encoding="utf-8") as handle:
-            for row in csv.DictReader(handle):
-                entry = {"controller": row["controller"]}
-                for field in ("beta1", "beta2", "qmin", "qmax", "gamma", "order"):
-                    raw = row.get(field, "")
-                    entry[field] = float(raw) if raw not in ("", None) else None
-                table[row["algorithm"]] = entry
-        _JULIA_CONTROLLERS = table
-    return _JULIA_CONTROLLERS
-
-
-def _controller(stepping, package, algorithm, where):
-    """(controller, gains) of an adaptive stepping for one algorithm: the stepping's own, or for cubie's default Julia's controller when the algorithm has one that maps."""
-    import cubie_adapter
-    token = stepping["controller"]
+def _controller(stepping, where):
+    """Return the (controller, gains) that an adaptive stepping declares."""
     gains = stepping["gains"]
     if not isinstance(gains, dict):
         raise SetError(where + ": gains must be a table")
-    if token == "default" and package == "cubie" and algorithm["order"] is not None:
-        settings = cubie_adapter.julia_controller(julia_controllers().get(algorithm.name),
-                                                  algorithm["order"])
-        if settings is not None:
-            settings = dict(settings)
-            return settings.pop("step_controller"), settings
-    return token, dict(gains)
+    return stepping["controller"], dict(gains)
 
 
 def _newton(stepping, algorithm, tol, where):
@@ -369,7 +340,7 @@ def _steppings(stepping, package, algorithm, problem, where):
                         "atol": NAN, "rtol": NAN, "gains": canonical_json({}),
                         "newton_atol": atol, "newton_rtol": rtol})
         return out
-    controller, gains = _controller(stepping, package, algorithm, where)
+    controller, gains = _controller(stepping, where)
     tols = stepping["tol"]
     if tols == GOLDEN_TOL:
         tols = [problem["golden_tol"]]
