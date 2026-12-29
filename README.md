@@ -132,6 +132,10 @@ jax, gradsolve or modax runner for each family, because a jax process fails
 every solve after it runs out of device memory. A cold cubie line optimizes on a warm
 build first; its timed cold build compiles the optimized kernel once.
 
+On a hybrid Windows CPU, `bench.py` starts each GPU package's runner on the
+performance cores only, and starts julia_cpu and the cubie precompile on every
+core (`runner_scripts/cores.py`).
+
 A cubie compile the optimize watchdog takes abandons its problem, algorithm
 and controller: every line of the group without a row gets a NaN row with
 `compile = compile_timeout`, the precompile skips the group's other kernels,
