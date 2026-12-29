@@ -4,10 +4,12 @@ import os
 import sys
 import timeit
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
+import wp_common  # noqa: E402
 from wp_common import WATCHDOG_SECONDS, repeat_bounds, repeats_done, timed_min_ms  # noqa: E402
 
 
@@ -94,6 +96,27 @@ class TestTimedMinMs(TimerCase):
         best, _, samples = self.run_timed([0.01] * 6, repeats=5)
         self.assertEqual(len(samples), 6)
         self.assertAlmostEqual(best, 10.0)
+
+    def test_the_watchdog_is_started_and_stopped_outside_the_timing(self):
+        run = FakeRun([0.01] * 21)
+
+        class SlowTimer:
+            """Take a second to start and another to cancel."""
+
+            def __init__(self, interval, function):
+                pass
+
+            def start(self):
+                run.now += 1.0
+
+            cancel = start
+
+        with mock.patch.object(wp_common.threading, "Timer", SlowTimer), \
+                mock.patch.object(timeit, "default_timer", run.timer):
+            best, _, samples = timed_min_ms(run, 20, on_breach=lambda: None)
+        self.assertAlmostEqual(best, 10.0)
+        self.assertAlmostEqual(max(samples), 10.0)
+        self.assertAlmostEqual(run.now, 21 * 2.01)
 
     def test_breach_returns_none_with_samples(self):
         cap = WATCHDOG_SECONDS

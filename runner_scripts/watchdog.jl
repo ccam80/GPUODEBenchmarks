@@ -59,9 +59,9 @@ function clear_deadline()
     isempty(DEADLINE_PATH[]) || write(DEADLINE_PATH[], "0")
 end
 
-"Run f() under the watchdog; when it has not returned after budget_s (the soft cap plus 30 s), run on_breach() and hard-exit. `external` also arms the killer, which a caller timing f arms itself outside the timed call."
-function run_watchdogged(f, on_breach; budget_s = WATCHDOG_SECONDS + 30.0, external = true)
-    external && arm_deadline(budget_s)
+"Return f(), or run on_breach() and exit the process when f has not returned after budget_s seconds."
+function run_watchdogged(f, on_breach; budget_s = WATCHDOG_SECONDS + 30.0)
+    arm_deadline(budget_s)
     finished = Threads.Atomic{Bool}(false)
     timer = Timer(budget_s) do _
         finished[] && return
@@ -79,7 +79,16 @@ function run_watchdogged(f, on_breach; budget_s = WATCHDOG_SECONDS + 30.0, exter
     finally
         finished[] = true
         close(timer)
-        external && clear_deadline()
+        clear_deadline()
+    end
+end
+
+"Run f() under the watchdog and return the seconds f took and its result."
+function watchdogged_elapsed(f, on_breach; budget_s)
+    return run_watchdogged(on_breach; budget_s) do
+        started = time_ns()
+        result = f()
+        return (time_ns() - started) / 1.0e9, result
     end
 end
 
@@ -112,9 +121,7 @@ function watchdogged_min_ms(f, on_breach, repeats; cap_s = WATCHDOG_SECONDS)
     lo = hi = 0
     result = nothing
     while true
-        arm_deadline(cap_s + 30.0)
-        elapsed = @elapsed result = run_watchdogged(f, on_breach; budget_s = cap_s + 30.0, external = false)
-        clear_deadline()
+        elapsed, result = watchdogged_elapsed(f, on_breach; budget_s = cap_s + 30.0)
         push!(samples, elapsed * 1000.0)
         elapsed > cap_s && return (NaN, samples, result)
         length(samples) == 1 && continue   # the warm-up carries the compile

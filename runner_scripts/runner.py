@@ -159,12 +159,15 @@ class Runner:
 
     def once(self, run, breach, trial):
         """(outcome, ms, [ms], result, exc, elapsed_s) of a single solve under the watchdog."""
-        started = timeit.default_timer()
+        def timed():
+            started = timeit.default_timer()
+            result = run()
+            return result, (timeit.default_timer() - started) * 1000.0
+
         try:
-            result = run_watchdogged(run, breach, budget_s=budget_of(trial) + 30.0)
+            result, ms = run_watchdogged(timed, breach, budget_s=budget_of(trial) + 30.0)
         except Exception as exc:  # noqa: BLE001 - every failure is a row
             return classify(exc), NAN, [], None, exc, NAN
-        ms = (timeit.default_timer() - started) * 1000.0
         if ms > budget_of(trial) * 1000.0:
             return "timeout", NAN, [ms], result, None, ms / 1000.0
         return "ok", ms, [ms], result, None, ms / 1000.0

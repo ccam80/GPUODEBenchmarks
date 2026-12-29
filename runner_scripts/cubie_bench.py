@@ -140,12 +140,13 @@ class Build:
         self.applied = stepping
 
     def grid(self, values):
-        """(initial_values, parameters) arrays for a grid of the swept parameter (the array of the system's swept parameters, cubie_systems.ensemble_parameters); rebuilt only when n changes."""
+        """Return the initial values and parameters of a grid as arrays in pinned memory."""
         n = int(values.shape[0])
         if self.grid_n != n:
             self.grid_arrays = None
             parameters = ensemble_parameters(self.row, values, self.precision)
-            self.grid_arrays = self.solver.prepare_grid_arrays(parameters=parameters)
+            # Pass the parameters by name so that cubie builds their array in pinned memory; it uses an array of ours as it is.
+            self.grid_arrays = self.solver.prepare_grid_arrays(parameters=parameters, grid_type="verbatim")
             self.grid_n = n
         return self.grid_arrays
 
@@ -173,7 +174,7 @@ class Build:
             if gains:
                 self.trace_solver.update(gains)
         initials, parameters = self.trace_solver.prepare_grid_arrays(
-            parameters=ensemble_parameters(self.row, values, self.precision))
+            parameters=ensemble_parameters(self.row, values, self.precision), grid_type="verbatim")
         result = adapter.solve(self.trace_solver, initials, parameters, TRACE_SPAN_S)
         states = trace_states(self.system, result, self.row)
         retcode = status_text(result.status_codes)

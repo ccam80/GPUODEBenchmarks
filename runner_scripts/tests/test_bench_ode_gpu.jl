@@ -21,6 +21,7 @@ function load_helpers()
     end
     watchdogged_min_ms(f, on_breach, repeats; cap_s = 120.0) = (1.5, [2.0, 1.5], f())
     run_watchdogged(f, on_breach; budget_s = 270.0) = f()
+    watchdogged_elapsed(f, on_breach; budget_s = 270.0) = (0.001, f())
     const STORE_PYTHON = Ref("")
     """
     Base.include_string(Main, stubs * body, "bench_ode_gpu_helpers.jl")

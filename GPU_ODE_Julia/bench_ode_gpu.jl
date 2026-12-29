@@ -207,7 +207,7 @@ function timed(f, label, cap_s, is_timed = true)
     started = Dates.now(Dates.UTC)
     kind, ms, samples, reason, result = try
         if !is_timed
-            elapsed = @elapsed result = run_watchdogged(f, on_breach; budget_s = cap_s + 30.0)
+            elapsed, result = watchdogged_elapsed(f, on_breach; budget_s = cap_s + 30.0)
             once = elapsed * 1000.0
             elapsed > cap_s ? ("timeout", NaN, [once], "timeout: run exceeded $(cap_s)s", result) :
                 ("ok", once, [once], "", result)

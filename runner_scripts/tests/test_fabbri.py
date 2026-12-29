@@ -86,13 +86,14 @@ class LatticeTests(unittest.TestCase):
         names = cubie_systems.swept_parameters("fabbri_linder")
         self.assertEqual(set(names), set(parameters))
         ensemble = cubie_systems.ensemble_parameters("fabbri_linder", values)
-        self.assertEqual(ensemble.shape, (len(names), values.shape[0]))
-        self.assertEqual(ensemble.dtype, np.float32)
-        for row, name in enumerate(names):
-            np.testing.assert_array_equal(ensemble[row], parameters[name])
+        self.assertEqual(tuple(ensemble), tuple(names))
+        for name in names:
+            self.assertEqual(ensemble[name].dtype, np.float32)
+            np.testing.assert_array_equal(ensemble[name], parameters[name])
         self.assertEqual(cubie_systems.swept_parameters("lorenz"), ("rho",))
         lorenz = cubie_systems.ensemble_parameters("lorenz", values, np.float64)
-        np.testing.assert_array_equal(lorenz, values.astype(np.float64)[np.newaxis, :])
+        self.assertEqual((list(lorenz), lorenz["rho"].dtype), (["rho"], np.float64))
+        np.testing.assert_array_equal(lorenz["rho"], values.astype(np.float64))
         self.assertEqual(cubie_systems.variable_order("fabbri_linder"), fabbri.STATE_ORDER)
 
     def test_the_state_order_is_the_cellml_document_order(self):
@@ -137,8 +138,8 @@ class SettledStateTests(unittest.TestCase):
         self.assertTrue(np.isfinite(settled).all())
         values = np.float32([0.0, 1.0, 131071.0])
         for problem in fabbri.SETTLED_PROBLEMS:
-            np.testing.assert_array_equal(cubie_systems.ensemble_parameters(problem, values),
-                                          cubie_systems.ensemble_parameters(fabbri.PROBLEM, values))
+            np.testing.assert_equal(cubie_systems.ensemble_parameters(problem, values),
+                                    cubie_systems.ensemble_parameters(fabbri.PROBLEM, values))
         step, final = (get_problem(name) for name in fabbri.SETTLED_PROBLEMS)
         self.assertEqual({k for k in step if step[k] != final[k]}, {"problem", "display", "output"})
 
