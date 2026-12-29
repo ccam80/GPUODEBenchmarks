@@ -7,6 +7,7 @@ A trial is one line per point; a point declared by several set files runs under 
 Without a flag every selected trial runs, its rows are overwritten and its cubie kernel is optimized again. --resume runs the trials the store lacks rows of, keeping a recorded NaN or error row and a timed-out optimize; --no-overwrite runs every trial without a finite time; under either a trial lacking a requested output (a cold build time, a readable finals file) or its kernel's optimize record (timed out, under --no-overwrite) runs whole, so its timing, build time and finals come from one execution. A recorded row is never rerun for its age or the source it was recorded from. --reuse-optimize applies a cubie kernel's optimize record whatever run wrote it, and the precompile skips that kernel's optimize candidates; --resume and --no-overwrite already apply any record. --floor lets runners keep the lower finite time.
 run pulls the store into data/ before planning and pushes this key after the runners (sync/sync.py); the pull keeps a local file newer than the box's; a run refuses to start while this key's local partition holds files the box lacks or differs from, until they are pushed or the partition deleted; a machine without the store refuses to run unless --no-sync.
 A run locks the GPU clocks to --lock-clocks or the card's row in runner_scripts/gpu_clocks.conf and refuses to start when it cannot (no row, no elevation, driver refusal, a sampler that dies at once); there is no unlocked run. It samples the clocks at 25 Hz into data/clocks/<run>.csv (pushed with the key), every row records the run, driver and lock (GPUODE_RUN, GPUODE_DRIVER, GPUODE_CLOCK_LOCK_MHZ in the runners' environment) and the host stamps around its timing batch (timed_start_utc, timed_end_utc), and after each package the timed rows it recorded get the clocks that window of the log showed (clock_sm_mhz, clock_sm_min_mhz, clock_throttled; a window the sampler did not cover stays NaN).
+On a hybrid Windows CPU, run starts each GPU package's runner on the performance cores only, and starts julia_cpu and the cubie precompile on every core.
 The push has the box delete this key's clock logs a day or older that no row on the box names, and drops them and their logs/<run>/ dirs here.
 Exit 0 when every runner finished; 1 on a runner failure, a locked row that throttled or fell more than --clock-tolerance below the lock, or a failed push.
 """
@@ -42,6 +43,7 @@ def _under_suite_python():
 _under_suite_python()
 
 import completeness  # noqa: E402
+import cores  # noqa: E402
 import cubie_adapter  # noqa: E402
 import sets  # noqa: E402
 import store  # noqa: E402
@@ -265,7 +267,7 @@ class Run:
             self.partials += 1
 
     def step(self, label, logfile, command):
-        """Run one command with its output tee'd to a log; returns the exit code."""
+        """Run one command with its output tee'd to a log, on the performance cores when command.pin is set; returns the exit code."""
         print("=" * 60)
         print("[{0}] {1}".format(datetime.now(timezone.utc).strftime("%H:%M:%SZ"), label))
         print("  " + subprocess.list2cmdline(command.argv))
@@ -273,8 +275,10 @@ class Run:
         start = time.monotonic()
         env = dict(os.environ, **command.env)
         with open(os.path.join(self.log_dir, logfile), "a", encoding="utf-8") as log:
-            proc = subprocess.Popen(command.argv, cwd=ROOT, env=env, stdout=subprocess.PIPE,
-                                    stderr=subprocess.STDOUT, text=True, errors="replace")
+            # Start the child inside the block so that it inherits the performance-core affinity.
+            with cores.on_performance_cores(command.pin):
+                proc = subprocess.Popen(command.argv, cwd=ROOT, env=env, stdout=subprocess.PIPE,
+                                        stderr=subprocess.STDOUT, text=True, errors="replace")
             for line in proc.stdout:
                 sys.stdout.write(line)
                 log.write(line)

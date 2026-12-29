@@ -25,10 +25,11 @@ PRECOMPILE_MEMORY_GB = 6
 
 
 class Command:
-    """One runner invocation: argv, extra environment, and the exit codes that are not failures."""
+    """One runner invocation: argv, extra environment, the exit codes that are not failures, and whether bench.py starts it on the performance cores."""
 
-    def __init__(self, label, argv, env=None, ok=(0,)):
+    def __init__(self, label, argv, env=None, ok=(0,), pin=False):
         self.label, self.argv, self.env, self.ok = label, list(argv), dict(env or {}), tuple(ok)
+        self.pin = pin
 
 
 def ordered(packages):
@@ -150,7 +151,8 @@ def runner_command(package, trials_path, floor=False):
     argv = list(RUNNERS[package]()) + ["--trials", trials_path]
     if floor:
         argv.append("--floor")
-    return Command(package, argv, ENV.get(package, {}))
+    # We pin the GPU packages because a slow host thread lengthens their small batches; julia_cpu needs every core.
+    return Command(package, argv, ENV.get(package, {}), pin=package != "julia_cpu")
 
 
 def precompile_command(package, trials_path):
