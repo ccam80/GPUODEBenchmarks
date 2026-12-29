@@ -22,8 +22,9 @@ def run_ids(trial, key):
 
 
 def recorded(data, key, trial):
-    """{transfers: True when a row exists} of a trial."""
-    return {t: bool(data.rows(run_id=run)) for t, run in run_ids(trial, key).items()}
+    """Return, for each transfers of a trial, whether the store has a row that is not a compile timeout's placeholder."""
+    return {t: any(not (row["reason"] or "").startswith(store.COMPILE_TIMEOUT_REASON) for row in data.rows(run_id=run))
+            for t, run in run_ids(trial, key).items()}
 
 
 def abandon_reason(trial, failures):
@@ -105,7 +106,17 @@ def abandon_compile(data, key, trial_list, timed_out, suite_rev=""):
 
 
 def abandon_after_hard_exit(data, key, trial_list, progress_path, suite_rev):
-    """The trials still to run after a hard exit, or None when the progress file names no trial: a hard exit while solving abandons the named trial (the rows of the transfers it ran) and every harder one of its family (each transfers row still absent); one during an optimize records the kernel's optimize timeout and the compile timeout of its compile_key (abandon_compile), then marks every remaining line of the group, whose optimize goes with it."""
+    """Record what a hard exit abandons and return the trials still to run.
+
+    After a hung solve, write a NaN row for the hung trial and for each harder trial of its family; a harder trial
+    keeps any row that is not a compile timeout's placeholder. After a hung optimize, record the timeout of the
+    kernel's optimize and of its compile_key, and drop the optimize from the remaining trials of that compile_key.
+
+    Returns
+    -------
+    list of dict or None
+        The trials still to run, or None when the progress file names no trial of `trial_list`.
+    """
     try:
         with open(progress_path, encoding="utf-8") as handle:
             progress = json.load(handle)
@@ -133,7 +144,8 @@ def abandon_after_hard_exit(data, key, trial_list, progress_path, suite_rev):
                 continue
             spec = {field: trial[field] for field in store.TRIAL_FIELDS}
             rows.append(dict(spec, transfers=transfers, key=key, states=states_of(trial),
-                             reason=reason, suite_rev=suite_rev))
+                             reason=reason, compile=store.COMPILE_TIMEOUT if trial["compile"] else "",
+                             suite_rev=suite_rev))
     if rows:
         data.record_batch(rows)
     return remaining(trial_list, current, doomed)
