@@ -11,7 +11,7 @@ from protocol import REPEAT_SCHEDULE, REPEAT_SPREAD, WATCHDOG_EXIT_CODE, WATCHDO
 
 @contextlib.contextmanager
 def _watchdog(on_breach, budget_s):
-    """Run on_breach() and hard-exit with WATCHDOG_EXIT_CODE when the body has not finished after budget_s seconds."""
+    """Run on_breach() and exit the process when the body takes longer than budget_s seconds."""
     finished = threading.Event()
 
     def fire():
@@ -60,7 +60,31 @@ def repeats_done(timed_s, floor, ceiling):
 
 
 def timed_min_ms(run, repeats, on_breach=None, setup=None, cap_s=None, single_run_s=math.inf):
-    """(best_ms, result, samples) after one warm-up, or of the first run alone when it passes single_run_s; best_ms None on a breach of cap_s (default WATCHDOG_SECONDS). samples holds every attempt in ms, warm-up first. Each attempt's result is released before the next runs. The repeat count follows the first timed run's duration, capped at `repeats`. With on_breach, a run that never returns hard-exits at the cap plus 30 s. setup() runs untimed before every attempt."""
+    """Time run() after one warm-up and return its best time.
+
+    Parameters
+    ----------
+    run : callable
+        The call to time.
+    repeats : int
+        The most timed attempts to make. Shorter runs get more of them.
+    on_breach : callable, optional
+        Called before the process exits when an attempt has not returned
+        30 s after the cap.
+    setup : callable, optional
+        Called untimed before every attempt.
+    cap_s : float, optional
+        The longest an attempt may take, WATCHDOG_SECONDS by default.
+    single_run_s : float
+        Return the first attempt's time when it takes longer than this.
+
+    Returns
+    -------
+    tuple
+        The best time in ms (None when an attempt passes the cap), the
+        last attempt's result, and every attempt's time in ms with the
+        warm-up first.
+    """
     import timeit
     cap = WATCHDOG_SECONDS if cap_s is None else float(cap_s)
     samples = []
@@ -71,7 +95,7 @@ def timed_min_ms(run, repeats, on_breach=None, setup=None, cap_s=None, single_ru
             setup()
         # Release the last attempt's result: only the final one is returned, and a solve's host buffers are large.
         result = None
-        # Time inside the watchdog: starting and cancelling its thread takes about 0.2 ms.
+        # Read the clock inside the watchdog, because we spend about 0.2 ms starting and cancelling its thread.
         with contextlib.nullcontext() if on_breach is None else _watchdog(on_breach, cap + 30.0):
             elapsed = timeit.default_timer()
             result = run()

@@ -200,7 +200,7 @@ class GridTests(AdapterCase):
         import grid
         leg = self.adapter.build(trial(n=4))
         self.adapter.solve(leg, trial(n=4), self.values(4), "both")
-        # Only an argument cubie builds an array from comes back pinned, so the grid goes in by name.
+        # Check that we pass the grid by name, since cubie pins only the arrays it builds itself.
         self.assertEqual((list(leg.solver.grids[-1]), leg.solver.grid_types[-1]), (["rho"], "verbatim"))
         np.testing.assert_array_equal(leg.solver.grids[-1]["rho"], np.float32([0, 7, 14, 21]))
         leg.close()

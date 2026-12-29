@@ -59,7 +59,7 @@ function clear_deadline()
     isempty(DEADLINE_PATH[]) || write(DEADLINE_PATH[], "0")
 end
 
-"Run f() under the watchdog; when it has not returned after budget_s (the soft cap plus 30 s), run on_breach() and hard-exit. Time f inside the call, because arming the watchdog takes time."
+"Return f(), or run on_breach() and exit the process when f has not returned after budget_s seconds."
 function run_watchdogged(f, on_breach; budget_s = WATCHDOG_SECONDS + 30.0)
     arm_deadline(budget_s)
     finished = Threads.Atomic{Bool}(false)
@@ -83,7 +83,7 @@ function run_watchdogged(f, on_breach; budget_s = WATCHDOG_SECONDS + 30.0)
     end
 end
 
-"(seconds, result) of f() under the watchdog, without the time the watchdog itself takes."
+"Run f() under the watchdog and return the seconds f took and its result."
 function watchdogged_elapsed(f, on_breach; budget_s)
     return run_watchdogged(on_breach; budget_s) do
         started = time_ns()

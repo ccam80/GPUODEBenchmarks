@@ -101,7 +101,7 @@ class TestTimedMinMs(TimerCase):
         run = FakeRun([0.01] * 21)
 
         class SlowTimer:
-            """A timer thread that takes a second to start and another to cancel."""
+            """Take a second to start and another to cancel."""
 
             def __init__(self, interval, function):
                 pass

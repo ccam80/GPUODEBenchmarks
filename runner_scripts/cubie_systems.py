@@ -1,4 +1,4 @@
-"""Cubie system definitions, one builder per problem; ensemble_parameters() turns a grid into the values of each problem's swept parameters."""
+"""Build the cubie system of each problem, and the parameter values of a grid."""
 
 import numpy as np
 
@@ -412,9 +412,9 @@ def build_system(problem, precision=np.float32, name_suffix=""):
 
 
 def sweep(system, names):
-    """Read `names` from the parameters array, in that order, and compile every other parameter in at its default.
+    """Sweep the parameters in `names` and compile every other parameter in at its default.
 
-    Raise ValueError if cubie lays the swept parameters out in another order.
+    Raise ValueError if cubie orders the swept parameters differently.
     """
     system.set_swept_parameters(tuple(names))
     if tuple(system.swept_parameters) != tuple(names):
@@ -488,7 +488,7 @@ def trace_states(system, solution, problem):
 
 
 def swept_parameters(problem):
-    """The names of the parameters a grid sweeps, in the order of ensemble_parameters."""
+    """Return the names of the parameters a grid sweeps."""
     row = as_problem(problem)
     if row["problem"] in fabbri.PROBLEMS:
         return (fabbri.ACH_PARAMETER, fabbri.ISO_PARAMETER)
@@ -496,7 +496,7 @@ def swept_parameters(problem):
 
 
 def ensemble_parameters(problem, values, precision=np.float32):
-    """{swept parameter: its value in each trajectory} of a grid, in swept_parameters order: the swept scalar itself, or for the Fabbri-Linder model the two cascade inputs its lattice index names."""
+    """Return a dict of each swept parameter's value in every trajectory of a grid."""
     row = as_problem(problem)
     if row["problem"] in fabbri.PROBLEMS:
         by_name = fabbri.parameters(values, precision)
