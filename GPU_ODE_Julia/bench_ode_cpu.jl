@@ -298,7 +298,7 @@ function time_batch(f, label, cap_s, is_timed)
     on_breach = () -> println("WATCHDOG $(label): run never returned")
     try
         if !is_timed
-            elapsed = @elapsed result = run_watchdogged(f, on_breach; budget_s = cap_s + 30.0)
+            elapsed, result = watchdogged_elapsed(f, on_breach; budget_s = cap_s + 30.0)
             ms = elapsed * 1000.0
             elapsed > cap_s || return ms, [ms], result, "ok", ""
             return NaN, [ms], result, "timeout",

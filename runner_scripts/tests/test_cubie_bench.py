@@ -130,10 +130,11 @@ class FakeSolver:
     def update(self, updates):
         self.updates.append(dict(updates))
 
-    def prepare_grid_arrays(self, parameters):
+    def prepare_grid_arrays(self, parameters, grid_type="combinatorial"):
         self.grids = getattr(self, "grids", []) + [parameters]
-        initials = np.zeros((len(self.system.states.names), parameters.shape[1]), np.float32)
-        return initials, np.asarray(parameters, np.float32)
+        self.grid_types = getattr(self, "grid_types", []) + [grid_type]
+        rows = np.stack([np.asarray(row, np.float32) for row in parameters.values()])
+        return np.zeros((len(self.system.states.names), rows.shape[1]), np.float32), rows
 
     def compile(self, parameters=None, **kwargs):
         self.compile_inputs.append(None if parameters is None else np.asarray(parameters).shape)
@@ -199,7 +200,9 @@ class GridTests(AdapterCase):
         import grid
         leg = self.adapter.build(trial(n=4))
         self.adapter.solve(leg, trial(n=4), self.values(4), "both")
-        np.testing.assert_array_equal(leg.solver.grids[-1], np.float32([[0, 7, 14, 21]]))
+        # Only an argument cubie builds an array from comes back pinned, so the grid goes in by name.
+        self.assertEqual((list(leg.solver.grids[-1]), leg.solver.grid_types[-1]), (["rho"], "verbatim"))
+        np.testing.assert_array_equal(leg.solver.grids[-1]["rho"], np.float32([0, 7, 14, 21]))
         leg.close()
         record = trial(n=4, problem="fabbri_linder", duration=2.0, parameter="ach_iso", grid_max=131071.0,
                        algorithm="euler", dt=2.0 * 2.0 ** -15)
@@ -210,8 +213,9 @@ class GridTests(AdapterCase):
         self.adapter.solve(leg, record, values, "both")
         passed = leg.solver.grids[-1]
         inputs = dict(zip((fabbri.ACH_PARAMETER, fabbri.ISO_PARAMETER), fabbri.inputs(values, np.float32)))
-        for row, name in enumerate(cubie_systems.swept_parameters("fabbri_linder")):
-            np.testing.assert_array_equal(passed[row], inputs[name])
+        self.assertEqual((set(passed), leg.solver.grid_types[-1]), (set(inputs), "verbatim"))
+        for name in inputs:
+            np.testing.assert_array_equal(passed[name], inputs[name])
         self.assertEqual(leg.grid_arrays[1].shape, (2, 4))
         leg.close()
 
