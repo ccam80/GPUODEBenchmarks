@@ -1,4 +1,4 @@
-"""The problem catalogue: one row per benchmark ODE/DAE in problems.csv with its default state count, duration, sweep range, default fixed step (duration x 2^default_dt_pow), golden algorithm and the packages that implement it."""
+"""The problem catalogue: one row per benchmark ODE/DAE in problems.csv with its default state count, duration, sweep range, default fixed step (duration x 2^default_dt_pow), golden algorithm, its output (`states`, the final states, or `peaks`, the peak times of its first state) and the packages that implement it."""
 
 import csv
 import os
@@ -25,6 +25,11 @@ class Problem(dict):
     @property
     def duration(self):
         return self["duration"]
+
+    @property
+    def outputs_peaks(self):
+        """True when a solve of the problem returns peak times, as peaks.peak_table lays them out."""
+        return self["output"] == "peaks"
 
     def supports(self, package):
         return package in self["frameworks"]

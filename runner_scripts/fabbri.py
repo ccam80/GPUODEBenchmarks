@@ -1,12 +1,20 @@
 """The Fabbri-Linder problem shared by every package: the CellML file, the reference state order, the cascade inputs and the map from a grid value (an index in 0..131071, rounded and clamped) to an (ACh, Iso) point: indices below 1024 are a 32 x 32 lattice with both range ends (ACh = 100 nM x i/31, Iso = 1000 nM x j/31, ACh slow), the rest fill the plane by 17-bit reversal (top 8 bits an ACh level of 256, low 9 bits an Iso level of 512); fabbri.jl matches it bit for bit."""
 
 import os
+import tomllib
 
 import numpy as np
 
 PROBLEM = "fabbri_linder"
+# The same model started from its settled beat, with each trajectory's ACh and Iso applied from t = 0.
+STEP_PROBLEM = "fabbri_step"
+# The same solve as fabbri_step, saving the final state alone.
+STEP_FINAL_PROBLEM = "fabbri_step_final"
+SETTLED_PROBLEMS = (STEP_PROBLEM, STEP_FINAL_PROBLEM)
+PROBLEMS = (PROBLEM,) + SETTLED_PROBLEMS
 PARAMETER = "ach_iso"
 MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "fabbri_linder.cellml")
+SETTLED_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "generated", "fabbri_settled.toml")
 
 # The Linder cAMP-cascade switch; the analogue inputs are inert while it is 0.
 ANS_CONSTANT = "Rate_modulation_experiments_ANS"
@@ -41,6 +49,15 @@ STATE_ORDER = (
     "i_Kur_rKur_gate_r_Kur", "i_Kur_sKur_gate_s_Kur", "i_to_q_gate_q", "i_to_r_gate_r", "i_Kr_pa_gate_paS",
     "i_Kr_pa_gate_paF", "i_Kr_pi_gate_piy", "i_Ks_n_gate_n", "i_KACh_a_gate_a", "cAMP_cAMP", "PLBp_PLBp",
 )
+
+
+def settled_state():
+    """Return the float64 state the SETTLED_PROBLEMS start from, in STATE_ORDER, as fabbri_settle.jl wrote it."""
+    with open(SETTLED_PATH, "rb") as handle:
+        settled = tomllib.load(handle)
+    if tuple(settled["states"]) != STATE_ORDER:
+        raise ValueError("{0} does not list its states in STATE_ORDER".format(SETTLED_PATH))
+    return np.asarray(settled["settled"], dtype=np.float64)
 
 
 def myokit_name(qname):

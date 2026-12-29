@@ -16,6 +16,7 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from problems import load_problems
 from protocol import TRACE_EVERY_S, TRACE_ROWS, TRACE_SAMPLES
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -42,7 +43,7 @@ SPEC_TYPES = (
 SPEC_FIELDS = tuple(name for name, _ in SPEC_TYPES)
 TRIAL_FIELDS = tuple(f for f in SPEC_FIELDS if f not in ("transfers", "key"))
 FINALS_FIELDS = TRIAL_FIELDS + ("key",)
-# Trajectories a finals file keeps, from the start of the grid; the solve and its timing cover all n.
+# Trajectories a finals file keeps, from the start of the grid; the solve and its timing cover all n. A peaks problem keeps all n.
 FINALS_ROWS = 8192
 # A traces file holds the first TRACE_ROWS grid points, every state at TRACE_SAMPLES times TRACE_EVERY_S apart.
 ENSEMBLE_FIELDS = ("parameter", "grid_scale", "grid_min", "grid_max", "n", "grid_dtype")
@@ -356,6 +357,11 @@ def _place(rows, row, floor):
     return standing
 
 
+def peak_problems():
+    """Return the names of the problems whose finals are peak times."""
+    return {row.name for row in load_problems() if row.outputs_peaks}
+
+
 def finals_name(spec):
     """finals/<trial_id>.parquet, relative to the package dir."""
     return "finals/" + trial_id(spec) + ".parquet"
@@ -445,7 +451,7 @@ class Store:
         return standing
 
     def record_finals(self, spec, finals, t_final, retcode=None):
-        """Write finals/<trial_id>.parquet of a trial: the first FINALS_ROWS of its n rows in grid order, in the run precision, each trajectory's final time and the package's failure code text (empty on success or when it reports none); returns the path relative to the package dir."""
+        """Write finals/<trial_id>.parquet of a trial: the first FINALS_ROWS of its n rows in grid order (all n for a peaks problem), in the run precision, each trajectory's final time and the package's failure code text (empty on success or when it reports none); returns the path relative to the package dir."""
         ident = spec_of(spec, FINALS_FIELDS)
         dtype = np.float64 if ident["precision"] == "float64" else np.float32
         states = np.asarray(finals, dtype=dtype)
@@ -463,7 +469,7 @@ class Store:
         if len(retcode) != states.shape[0]:
             raise ValueError("retcode has one code per finals row")
         # Keep the grid-order prefix: every row of the float64 reference that pairs with it by grid value.
-        kept = min(states.shape[0], FINALS_ROWS)
+        kept = states.shape[0] if ident["problem"] in peak_problems() else min(states.shape[0], FINALS_ROWS)
         states, t_final, retcode = states[:kept], t_final[:kept], retcode[:kept]
         columns = {"traj": pa.array(np.arange(states.shape[0], dtype=np.int32),
                                     pa.int32())}

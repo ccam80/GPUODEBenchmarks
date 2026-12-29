@@ -17,3 +17,8 @@ optimize_seconds = 600
 rows = 1024
 every = 0.001
 span = 1.0
+
+# A solve of a `peaks` problem samples its first state at every traces.every and returns the times of up to `slots` peaks above `threshold`.
+[peaks]
+slots = 8
+threshold = 0.0

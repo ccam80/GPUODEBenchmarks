@@ -83,6 +83,40 @@ void myokit_cuda_trace(
 
 _UNSUPPORTED_NVRTC_INCLUDE = "#include <float.h>\n"
 
+_SAMPLE_KERNEL = r"""
+
+extern "C" __global__
+void myokit_cuda_sample(
+    const Real *states,
+    const Real *diffusion_current,
+    Real *samples,
+    const int cell_count,
+    const Real dt,
+    const int steps_per_sample,
+    const int sample_count,
+    const int sampled_state)
+{
+    const int cell = blockDim.x * blockIdx.x + threadIdx.x;
+    if (cell >= cell_count) {
+        return;
+    }
+
+    Real state[NDIM];
+    for (int state_index = 0; state_index < NDIM; ++state_index) {
+        state[state_index] =
+            states[state_index * cell_count + cell];
+    }
+
+    const Real input = diffusion_current[cell];
+    for (int sample = 0; sample < sample_count; ++sample) {
+        for (int step = 0; step < steps_per_sample; ++step) {
+            iterate_euler_cu(dt, state, input, (Real *)0);
+        }
+        samples[sample * cell_count + cell] = state[sampled_state];
+    }
+}
+"""
+
 
 def _import_dependencies():
     """Import optional runtime dependencies with an actionable error."""
@@ -231,16 +265,23 @@ class MyokitCudaModel:
             "",
             1,
         )
-        self.cuda_source = nvrtc_source + _LAUNCH_KERNEL + _TRACE_KERNEL
+        self.cuda_source = (
+            nvrtc_source + _LAUNCH_KERNEL + _TRACE_KERNEL + _SAMPLE_KERNEL
+        )
         self._module = cupy.RawModule(
             code=self.cuda_source,
             options=("--std=c++11",),
-            name_expressions=("myokit_cuda_integrate", "myokit_cuda_trace"),
+            name_expressions=(
+                "myokit_cuda_integrate",
+                "myokit_cuda_trace",
+                "myokit_cuda_sample",
+            ),
         )
         self._kernel = self._module.get_function(
             "myokit_cuda_integrate"
         )
         self._trace_kernel = self._module.get_function("myokit_cuda_trace")
+        self._sample_kernel = self._module.get_function("myokit_cuda_sample")
 
     @property
     def state_count(self):
@@ -382,6 +423,37 @@ class MyokitCudaModel:
         )
         return (self._cupy.asarray(host_states),
                 self._cupy.asarray(host_diffusion))
+
+    def sample_on_device(self, dt, steps_per_sample, sample_count,
+                         device_states, device_diffusion, sampled_state):
+        """Return one state sampled every ``steps_per_sample`` Euler steps.
+
+        The resident inputs are left unchanged. The returned device array has
+        shape ``(samples, cells)``.
+        """
+        cell_count = int(device_states.shape[1])
+        device_samples = self._cupy.empty(
+            (int(sample_count), cell_count), dtype=np.float32
+        )
+        grid_size = (
+            (cell_count + self.block_size - 1) // self.block_size
+        )
+        self._sample_kernel(
+            (grid_size,),
+            (self.block_size,),
+            (
+                device_states,
+                device_diffusion,
+                device_samples,
+                np.int32(cell_count),
+                np.float32(dt),
+                np.int32(steps_per_sample),
+                np.int32(sample_count),
+                np.int32(sampled_state),
+            ),
+        )
+        self._cupy.cuda.get_current_stream().synchronize()
+        return device_samples
 
     def solve_on_device(self, dt, step_count, device_states, device_diffusion):
         """Run the kernel on resident arrays with neither transfer.

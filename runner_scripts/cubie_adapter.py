@@ -1,4 +1,4 @@
-"""Cubie system naming, controller mappings and optimize store; `cubie_adapter.py clear <package> <key> [algorithm] [problem]` drops optimize rows. A kernel's record serves every line of the kernel, and names the run that recorded it; nothing here compares sources or dates."""
+"""Cubie system naming and optimize store; `cubie_adapter.py clear <package> <key> [algorithm] [problem]` drops optimize rows. A kernel's record serves every line of the kernel, and names the run that recorded it; nothing here compares sources or dates."""
 
 import csv
 import json
@@ -16,11 +16,6 @@ OPTIMIZE_FIELDS = ("package", "key", "problem", "states", "precision", "algorith
 # The stepping values that compile into a cubie kernel.
 STEPPING_FIELDS = ("dt", "dt_min", "dt_max", "atol", "rtol", "newton_atol", "newton_rtol")
 
-# Controller keys a caller may pass; everything else in a defaults table configures the step.
-CONTROLLER_KEYS = ("step_controller", "integral_gain", "proportional_gain",
-                   "derivative_gain", "safety", "min_step_shrink",
-                   "max_step_growth")
-
 
 def build_system(problem, precision=None, states=None):
     """(system, initial_values) of a problem, resized to `states` and named for the size when given."""
@@ -33,39 +28,6 @@ def build_system(problem, precision=None, states=None):
         suffix = "_s{0}".format(states)
     return build(row, np.float32 if precision is None else precision,
                  name_suffix=suffix)
-
-
-# -------------------------------------------------------------- controllers
-
-# The gains a mapped controller carries, rounded so a set declares one spelling whatever Float64 residue the arithmetic leaves.
-GAIN_DIGITS = 12
-
-
-def julia_controller(constants, order):
-    """Cubie settings reproducing Julia's default controller for an algorithm, or None when Julia has none that maps; cubie's PI exponent (I + P) / (2 (order + 1)) on the squared norm matches Julia's beta1 on the norm and P / (order + 1) its beta2, and its Gustafsson controller Julia's PredictiveController."""
-    if constants is None:
-        return None
-    if constants["controller"] == "PIController":
-        proportional = constants["beta2"] * (order + 1)
-        settings = {
-            "step_controller": "pi",
-            "integral_gain": constants["beta1"] * (order + 1) - proportional,
-            "proportional_gain": proportional,
-            "safety": constants["gamma"],
-            "min_step_shrink": constants["qmin"],
-            "max_step_growth": constants["qmax"],
-        }
-    elif constants["controller"] == "PredictiveController":
-        settings = {
-            "step_controller": "gustafsson",
-            "safety": constants["gamma"],
-            "min_step_shrink": constants["qmin"],
-            "max_step_growth": constants["qmax"],
-        }
-    else:
-        return None
-    return {key: value if key == "step_controller" else float(round(value, GAIN_DIGITS))
-            for key, value in settings.items()}
 
 
 # ------------------------------------------------------------------ solvers

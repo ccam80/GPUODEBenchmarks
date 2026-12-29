@@ -1,4 +1,4 @@
-"""The one comparison of a run with its golden: compare() rebuilds both grids, pairs trajectories by exact float32 parameter value and takes the mean absolute difference over every state of the pairs neither side flags as errored, at the final time from the finals, or at the last traced sample when both rows carry traces (a trajectory with a failure code or a non-finite sample is errored); golden_of() finds the julia_cpu float64 row with finals or traces of the same system under any key, the one running the catalogue's golden algorithm when rows of other algorithms stand beside it; error() compares a row with it; interval_error() is the mean absolute inter-beat interval error of the traced first state against the golden's in ms, trace_errored_pct() the percent of traced trajectories errored."""
+"""The one comparison of a run with its golden: compare() rebuilds both grids, pairs trajectories by exact float32 parameter value and takes the mean absolute difference over every state of the pairs neither side flags as errored, at the final time from the finals, or at the last traced sample when both rows carry traces (a trajectory with a failure code or a non-finite sample is errored); golden_of() finds the julia_cpu float64 row with finals or traces of the same system under any key, the one running the catalogue's golden algorithm when rows of other algorithms stand beside it; error() compares a row with it; interval_error() is the mean absolute inter-beat interval error of the traced first state against the golden's in ms, trace_errored_pct() the percent of traced trajectories errored; peak_error() is the mean peak-time error of a problem whose finals are peak times, in ms."""
 
 import math
 import os
@@ -137,9 +137,31 @@ class Errors:
         """Mean absolute inter-beat interval error in ms: over the trajectories paired by grid value that neither the row nor its golden flags, the intervals between the trace start, each peak and the trace end are paired in order and their differences summed, an interval without a partner counting in full; the total is divided by the golden's interval count. NaN without traces on the row or with no pair; raises when the row has traces and its golden has none."""
         return self.trace_metrics(row)[1] if _has_traces(row) else NAN
 
+    def peak_error(self, row):
+        """Return the mean peak-time error in ms of a peaks problem's row against its golden.
+
+        Peaks are paired in order on the trajectories that neither side flags.
+        A peak without a partner counts the time from it to the end of the
+        solve. The sum is divided by the golden's number of peaks. Return NaN
+        for another problem, without finals on either side, or with no pair.
+        """
+        if row["problem"] not in store_mod.peak_problems() or not _has_finals(row):
+            return NAN
+        golden = self.golden_of(row)
+        if golden is None or not _has_finals(golden):
+            return NAN
+        loaded, wanted = self.finals(row), self.finals(golden)
+        index_a, index_b = _pair(loaded, wanted)
+        run, reference = loaded[1][index_a], wanted[1][index_b]
+        # Zero marks an unused slot, so we move it to the end of the solve, where a missing peak costs what remains.
+        end = float(row["duration"])
+        count = np.count_nonzero(reference)
+        run, reference = np.where(run == 0.0, end, run), np.where(reference == 0.0, end, reference)
+        return 1000.0 * float(np.abs(run - reference).sum()) / count if count else NAN
+
     def error(self, row):
-        """compare(row, golden_of(row)); NaN when the row has neither finals nor traces, or no golden exists, or the two hold nothing in common."""
-        if not (_has_finals(row) or _has_traces(row)):
+        """compare(row, golden_of(row)); NaN for a peaks problem, when the row has neither finals nor traces, or no golden exists, or the two hold nothing in common."""
+        if row["problem"] in store_mod.peak_problems() or not (_has_finals(row) or _has_traces(row)):
             return NAN
         golden = self.golden_of(row)
         if golden is None:

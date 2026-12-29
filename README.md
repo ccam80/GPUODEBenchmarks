@@ -19,12 +19,9 @@ specs as one JSONL trial file per package and hands each file to that
 package's runner, which keeps one build while consecutive lines share a
 system, algorithm and controller, times every trial after one untimed
 warm-up, and records one row per (spec, transfers) in the parquet
-store under `data/`. cubie's default adaptive controller is
-Julia's for the algorithm (`runner_scripts/julia_controllers.csv`, written
-by `julia_controllers.jl` from OrdinaryDiffEq's defaults and mapped to
-cubie's gains by `cubie_adapter.julia_controller`) and cubie's own where
-Julia has none that maps; the spec carries the resolved controller and
-gains. The analyses compute every error offline from the
+store under `data/`. For an adaptive spec with
+`controller = "default"`, the runner uses the package's own default
+controller. The analyses compute every error offline from the
 finals files. Contracts: `store.py` (spec columns, hashes, schema), `trials.py`, `runner.py`, `sets.py`, `completeness.py` (what a stored trial must carry to be reused).
 
 ## Setup
@@ -65,7 +62,8 @@ rows of, keeping a recorded NaN or error row and a timed-out optimize;
 `--no-overwrite` runs every trial without a finite time. Under either, a
 trial lacking its cold build time, a readable finals file or its kernel's
 optimize record (timed out, under `--no-overwrite`) runs every transfers
-again. The
+again. Under `--resume`, bench.py skips a trial when every recorded row of
+it lacks a time. The
 `run_*.sh` and `.bat` wrappers forward to `bench.py`. Julia runs through
 `julia +1.13`; set `JULIA` to use another launcher.
 
@@ -87,11 +85,10 @@ the push the box deletes this key's clock logs a day old that no row names
 | `perf` | every GPU package | trajectory sweep, 8 to 2^24, one step and one tolerance per algorithm; cubie and modax also in float64 at Tsit5 and Rodas5P |
 | `states` | every GPU package | lorenz96 at 4 to 128 states, cold builds timed, n = 131072 |
 | `golden_grid` | every package | finals at every step and tolerance on the 131072-point grid, the first 8192 trajectories kept (julia_cpu: the 1024-point prefix); cubie and modax also in float64 at Tsit5 and Rodas5P |
-| `golden` | `julia_cpu` | the float64 reference at each problem's golden algorithm and tolerance, fabbri_linder excepted |
-| `fabbri_linder` | `cubie` | every adaptive cubie algorithm at 1e-2 to 1e-8 on the 131072-point ACh x Iso grid, traced on the head lattice, single run past 30 s, 200 s watchdog |
-| `fabbri_euler` | `cubie`, `myokit_cuda` | Euler at 100 us to 250 ns on the same grid, traced on the head lattice, single run past 30 s |
-| `fabbri_golden` | `julia_cpu` | the fabbri_linder float64 reference: finals and traces of the 1024-point head lattice |
-| `fabbri_perf` | `cubie`, `myokit_cuda` | fabbri_linder trajectory sweep, 8 to 2^20: Kvaerno3, Rosenbrock23 and Tsit5 at 1e-5, Euler at 5 us |
+| `golden` | `julia_cpu` | the float64 reference at each problem's golden algorithm and tolerance, the Fabbri-Linder problems excepted |
+| `fabbri_linder` | `cubie` | every adaptive cubie algorithm at 1e-2 to 1e-8 on the 131072-point grid of fabbri_step and fabbri_step_final, single run past 30 s, 200 s watchdog |
+| `fabbri_euler` | `cubie`, `myokit_cuda` | Euler at 100 us to 250 ns on the same problems and grid, single run past 30 s |
+| `fabbri_golden` | `julia_cpu` | the fabbri_step float64 reference: the peak times of the 131072-point grid |
 
 `fabbri_linder` (35 states, `runner_scripts/models/fabbri_linder.cellml`,
 cAMP cascade on) sweeps an index: the first 1024 form a 32 x 32
@@ -99,7 +96,22 @@ acetylcholine (0..100 nM) by isoprenaline (0..1000 nM) lattice, the rest
 fill the plane by bit reversal (`runner_scripts/fabbri.py`, `fabbri.jl`).
 cubie loads the CellML, myokit_cuda carries the inputs as zero-derivative
 states, julia_cpu integrates `runner_scripts/generated/fabbri_linder_rhs.jl`
-(written by `fabbri_export.py` under the cubie venv). A set with
+(written by `fabbri_export.py` under the cubie venv).
+
+`fabbri_step` is the same model and grid, started from the settled beat of the
+unstimulated cell at its maximum diastolic potential
+(`runner_scripts/generated/fabbri_settled.toml`, written by
+`fabbri_settle.jl`), with each trajectory's ACh and Iso applied from t = 0 for
+2 s. Its `output` in `problems.csv` is `peaks`: the timed solve samples the
+voltage every 1 ms, and its finals file holds the peak times of all n
+trajectories in seconds, eight slots each with zeros after the last peak
+(`runner_scripts/peaks.py`, `peaks.jl`). `errors.peak_error` pairs the peaks
+in order with the golden's and returns the mean time error in ms; a peak
+without a partner counts the time left to the end of the solve. `fabbri_step_final` is the
+same solve saving the final state alone, for its time without the voltage
+samples.
+
+A set with
 `traces = true` also solves the first 1024 points of every run untimed and
 keeps every state at the `[traces]` sample times of `protocol.toml` in
 `traces/<trial_id>.parquet`; the error is the RMS over every sample and
@@ -134,7 +146,7 @@ A cubie row's `compile` column is `optimized`, `unoptimized` or
 ## Data and analyses
 
 Rows live in `data/key=<key>/package=<pkg>/results/<problem>__<algorithm>.parquet`,
-finals in `finals/<trial_id>.parquet` beside them (the first 8192 trajectories of the grid, `store.FINALS_ROWS`; the solve and its timing cover all n), traces in `traces/<trial_id>.parquet` (the first 1024 trajectories at every sample time, one row per trajectory and sample, each carrying its trajectory's failure code), and the whole tree reads
+finals in `finals/<trial_id>.parquet` beside them (the first 8192 trajectories of the grid, `store.FINALS_ROWS`, or all of them for a peaks problem; the solve and its timing cover all n), traces in `traces/<trial_id>.parquet` (the first 1024 trajectories at every sample time, one row per trajectory and sample, each carrying its trajectory's failure code), and the whole tree reads
 as one DuckDB table:
 
 ```

@@ -18,13 +18,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cubie_adapter as adapter  # noqa: E402
 import grid as grid_mod  # noqa: E402
 import runner  # noqa: E402
+from peaks import peak_table  # noqa: E402
 import store  # noqa: E402
 from cubie_systems import ensemble_parameters, final_states, output_types, trace_states, variable_order  # noqa: E402
 from protocol import TRACE_EVERY_S, TRACE_SPAN_S  # noqa: E402
 from problems import as_problem  # noqa: E402
 
 PRECISIONS = {"float32": np.float32, "float64": np.float64}
-# The controller names a trial may carry: cubie's own step controllers plus the two shared tokens (default is cubie's own controller where Julia has none that maps).
+# We accept cubie's step controllers by name, and default for the controller cubie picks for the algorithm.
 CONTROLLERS = ("fixed", "default", "i", "pi", "pid", "gustafsson")
 # The trial fields that reach the Solver only when finite.
 PINNED = ("dt", "dt_min", "dt_max", "newton_atol", "newton_rtol")
@@ -66,13 +67,16 @@ def gains_of(trial):
 
 
 def make_solver(system, trial, solver_class=None, save_every=None):
-    """A Solver for a trial's algorithm and stepping; explicit gains are applied after construction; with save_every it saves every state that often."""
+    """A Solver for a trial's algorithm and stepping; explicit gains are applied after construction; with save_every it saves every state that often. For a peaks problem the Solver saves the first state alone, at every trace sample."""
     if solver_class is None:
         import cubie
         solver_class = cubie.Solver
     # Without save_every cubie saves the final state alone, at any duration.
     kwargs = dict(algorithm=trial["algorithm"], output_types=output_types(system), time_logging_level=None)
-    if save_every is not None:
+    row = problem_row(trial)
+    if row.outputs_peaks:
+        kwargs.update(save_every=TRACE_EVERY_S, save_variables=[variable_order(row)[0]])
+    elif save_every is not None:
         kwargs["save_every"] = float(save_every)
     kwargs.update(stepping_kwargs(trial))
     solver = solver_class(system, **kwargs)
@@ -272,8 +276,11 @@ class CubieAdapter:
         return build.trace(trial, values)
 
     def finals(self, build, result):
-        """(finals, t_final, retcode) of a host result, the finals a view on its buffer where the states are the problem's variables: the problem's variables in reference order, the duration, and the status flags joined by '|'."""
-        finals = np.asarray(final_states(build.system, result, build.row))
+        """(finals, t_final, retcode) of a host result, the finals a view on its buffer where the states are the problem's variables: the problem's variables in reference order (for a peaks problem, its peak times), the duration, and the status flags joined by '|'."""
+        if build.row.outputs_peaks:
+            finals = peak_table(np.asarray(result.state)[1:, 0, :])
+        else:
+            finals = np.asarray(final_states(build.system, result, build.row))
         codes = np.asarray(result.status_codes).reshape(-1)
         return finals, np.full(codes.shape[0], float(build.duration)), status_text(codes)
 

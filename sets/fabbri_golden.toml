@@ -1,12 +1,11 @@
-# The Fabbri-Linder float64 reference: julia_cpu runs the golden algorithm at its golden tolerance on the 1024-point head lattice (grid indices 0 to 1023, the first 1024 points of the 131072-point grid), finals and traces kept, every step-size pin left to the package, a day per solve, untimed.
+# The Fabbri-Linder float64 reference: julia_cpu runs the golden algorithm at its golden tolerance on the 131072-point grid, peak times kept, every step-size pin left to the package, a day per solve, untimed.
 
 [set]
 packages   = ["julia_cpu"]
-problems   = ["fabbri_linder"]
+problems   = ["fabbri_step"]
 algorithms = "golden_algorithm"
 precision  = "float64"
 finals     = true
-traces     = true
 transfers  = ["none"]
 build      = "warm"
 watchdog   = 86400
@@ -19,8 +18,8 @@ packages = "all"
 parameter = "default"
 scale = "default"
 min = "default"
-max = 1023.0
-n = [1024]
+max = "default"
+n = [131072]
 system_params = {}
 
 [[stepping]]

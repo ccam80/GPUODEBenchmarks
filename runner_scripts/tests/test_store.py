@@ -532,6 +532,8 @@ class FinalsTests(StoreCase):
         states = np.arange((store.FINALS_ROWS + 5) * 3, dtype=np.float64).reshape(-1, 3)
         codes = [""] * store.FINALS_ROWS + ["MaxIters"] * 5
         relative = self.store.record_finals(trial, states, np.ones(store.FINALS_ROWS + 5), codes)
+        peaks = self.store.record_finals(dict(trial, problem="fabbri_step"), states, np.ones(store.FINALS_ROWS + 5), codes)
+        self.assertEqual(self.store.load_finals(trial["package"], trial["key"], peaks)[0].shape[0], store.FINALS_ROWS + 5)
         traj, kept, t_final, retcode = self.store.load_finals(trial["package"], trial["key"], relative)
         self.assertEqual(traj.tolist(), list(range(store.FINALS_ROWS)))
         np.testing.assert_array_equal(kept, states[:store.FINALS_ROWS].astype(np.float32))

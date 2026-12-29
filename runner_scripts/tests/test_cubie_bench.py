@@ -216,6 +216,25 @@ class GridTests(AdapterCase):
         leg.close()
 
 
+class PeakTests(AdapterCase):
+    def test_a_peaks_problem_times_the_solve_whose_voltage_gives_the_peaks(self):
+        import fabbri
+        from peaks import peak_table
+        from protocol import TRACE_EVERY_S
+        record = trial(n=4, problem="fabbri_step", duration=1.0, parameter="ach_iso", grid_max=131071.0)
+        leg = self.adapter.build(record)
+        self.assertEqual(leg.solver.kwargs["save_every"], TRACE_EVERY_S)
+        self.assertEqual(leg.solver.kwargs["save_variables"], [fabbri.STATE_ORDER[0]])
+        result = self.adapter.solve(leg, record, self.values(4), "both")
+        times = TRACE_EVERY_S * np.arange(result.state.shape[0])
+        result.state[:, 0, :] = np.sin(2.0 * np.pi * (times[:, None] * 2.0 + np.arange(4) / 8.0))
+        finals, t_final, retcode = self.adapter.finals(leg, result)
+        np.testing.assert_array_equal(finals, peak_table(result.state[1:, 0, :]))
+        self.assertTrue((finals[:, 0] > 0.0).all())
+        self.assertEqual((list(t_final), retcode), ([1.0] * 4, [""] * 4))
+        leg.close()
+
+
 class TraceTests(AdapterCase):
     def test_a_trace_runs_a_second_solver_that_saves_every_sample(self):
         from protocol import TRACE_EVERY_S, TRACE_SAMPLES, TRACE_SPAN_S
