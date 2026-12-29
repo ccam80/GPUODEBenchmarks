@@ -12,6 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 import abandon  # noqa: E402
+import completeness  # noqa: E402
 import store  # noqa: E402
 import trials  # noqa: E402
 
@@ -168,6 +169,21 @@ class AbandonTests(unittest.TestCase):
                 del record["compile"]
                 handle.write(json.dumps(record) + "\n")
         self.assertEqual({t["compile"] for t in trials.read_jsonl(path)}, {""})
+
+    def test_a_solve_hard_exit_replaces_the_placeholders_of_a_compile_timeout(self):
+        trial_list = trials.build_trials([spec(n, True) for n in (8, 32, 128)])
+        self.record_ok(trial_list[2])
+        abandon.abandon_compile(self.data, KEY, trial_list, trial_list[0], "rev")
+        marked = trials.mark_compile_timeouts(trial_list, abandon.compile_timeouts(self.data, KEY))
+        self.progress_for(marked[0])
+        self.assertEqual(abandon.abandon_after_hard_exit(self.data, KEY, marked, self.progress, "rev"), [])
+        rows = self.data.rows()
+        self.assertEqual({(r["n"], r["reason"], r["compile"]) for r in rows if math.isnan(r["min_ms"])},
+                         {(n, "abandoned: hard-exit at " + marked[0]["trial_id"], "compile_timeout") for n in (8, 32)})
+        self.assertEqual([r["n"] for r in rows if not math.isnan(r["min_ms"])], [128, 128])
+        # We check the mark too, because without it the next plan would optimize the group again.
+        self.assertEqual(abandon.compile_timeouts(self.data, KEY), {trials.compile_key(marked[0])})
+        self.assertTrue(all(m.complete() for m in completeness.audit(marked, KEY, self.data, "resume").values()))
 
     def test_a_progress_file_naming_no_trial_returns_none(self):
         trial_list = trials.build_trials([spec(8)])
