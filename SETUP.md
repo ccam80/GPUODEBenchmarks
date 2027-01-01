@@ -123,8 +123,8 @@ pinned `modax-solvers[cuda13]` (numba-cuda-mlir, numba-enzyme-cuda) and
 `jax[cuda13]` with `pyarrow` and `tzdata`, fails when upstream `numba-enzyme`
 or jax-cuda plugins of two CUDA generations are installed, and imports the
 stack on jax's CPU backend. modax integrates in float64 only and adaptively
-only (Tsit5, Rodas5P), so it runs in the float64 precision comparison of `perf`
-and `golden_grid` alone. The `rodas5p` algorithm runs Rodas5P with modax's
+only (Tsit5, Rodas5P), so it runs in the float64 precision comparison of `perf`,
+`states` and `golden_grid` alone. The `rodas5p` algorithm runs Rodas5P with modax's
 default float32 LU factorisation and `rodas5p_lu64` with a float64 one. The
 adapter leaves the first step and the step bound to modax. modax
 builds a C++ FFI shim at first use, so `g++` must be on PATH.
