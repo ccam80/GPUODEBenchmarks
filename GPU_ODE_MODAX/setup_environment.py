@@ -11,6 +11,10 @@ from cuda_toolkit import require_cuda13
 
 MODAX_VERSION = "0.0.7"
 JAX_VERSION = "0.11.1"
+# We pin the compiler pair because modax-solvers leaves both open, and numba-enzyme-cuda reads numba-cuda-mlir
+# internals that change between releases.
+NUMBA_CUDA_MLIR_VERSION = "0.6.0"
+NUMBA_ENZYME_CUDA_VERSION = "0.3.1"
 
 # We set up on Linux only, because jax's CUDA plugins and numba-enzyme-cuda exist for Linux only.
 CUDA_PLATFORM = "Linux"
@@ -60,6 +64,7 @@ def main():
     print(f"Installing modax-solvers[cuda13] {MODAX_VERSION} and jax[cuda13] {JAX_VERSION}...")
     if not run([str(venv_uv), "pip", "install", "-p", str(venv_python),
                 f"modax-solvers[cuda13]=={MODAX_VERSION}", f"jax[cuda13]=={JAX_VERSION}",
+                f"numba-cuda-mlir[cu13]=={NUMBA_CUDA_MLIR_VERSION}", f"numba-enzyme-cuda=={NUMBA_ENZYME_CUDA_VERSION}",
                 "pyarrow", "tzdata"]):
         print("Failed to install the modax stack")
         return 1

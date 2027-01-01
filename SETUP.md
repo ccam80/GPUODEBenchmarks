@@ -168,7 +168,7 @@ Change these in the setup scripts.
 | jax / jaxlib | 0.11.1 (`cuda13` extra), diffrax 0.7.2, equinox 0.13.8 |
 | myokit | 1.39.2 (`GPU_ODE_MYOKIT_CUDA/requirements.txt`), cupy-cuda13x 14.2.0 |
 | gradsolve | 0.2.1, warp-lang 1.19.0, jax 0.11.1 (`cuda13` extra) |
-| modax | modax-solvers 0.0.7 (`cuda13` extra), jax 0.11.1 (`cuda13` extra) |
+| modax | modax-solvers 0.0.7 (`cuda13` extra), jax 0.11.1 (`cuda13` extra), numba-cuda-mlir 0.6.0, numba-enzyme-cuda 0.3.1 |
 | cubie | newest PyPI release at setup time; `package_version` records it per row |
 | Julia | `Manifest.toml` (julia 1.13); DiffEqGPU and OrdinaryDiffEq versions are recorded per row |
 
