@@ -177,11 +177,16 @@ class ShippedSetTests(unittest.TestCase):
                          [4, 8, 16, 32, 64, 128])
         loaded = sets.load_set("states")
         self.assertNotIn("julia_cpu", loaded["set"]["packages"])
-        # The one stepping is the default adaptive controller: a fixed-only package (pytorch, myokit_cuda) has no line.
+        # Both steppings take the default adaptive controller: a fixed-only package (pytorch, myokit_cuda) has no line.
         self.assertEqual({s["stepping"] for s in specs}, {"default"})
         expected = {package: leg_count(loaded, package, "lorenz96") * 6 for package in loaded["set"]["packages"]}
         self.assertEqual(dict(by_package_kind(specs)), {p: c for p, c in expected.items() if c})
         self.assertEqual((expected["pytorch"], expected["myokit_cuda"]), (0, 0))
+        # modax integrates in float64 only, and cubie runs beside it at the algorithms both have.
+        float64 = {(s["package"], s["algorithm"]) for s in specs if s["precision"] == "float64"}
+        self.assertEqual({s["precision"] for s in specs if s["package"] == "modax"}, {"float64"})
+        self.assertEqual({p for p, _ in float64}, {"cubie", "modax"})
+        self.assertLessEqual({a for p, a in float64 if p == "cubie"}, {a for p, a in float64 if p == "modax"})
         built = self.trials["states"]
         # Every line is its own cold build, one solve each.
         self.assertEqual(len(set(line_counts(built, "cubie"))), 1)
